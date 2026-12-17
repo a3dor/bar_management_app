@@ -20,6 +20,38 @@ fn get_storage_file(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+fn get_themes_file(app: &AppHandle) -> Result<PathBuf, String> {
+    let mut path = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Fehler beim Abrufen des App-Data-Verzeichnisses: {}", e))?;
+
+    if !path.exists() {
+        fs::create_dir_all(&path)
+            .map_err(|e| format!("Fehler beim Erstellen des Verzeichnisses: {}", e))?;
+    }
+
+    path.push("themes.json");
+    Ok(path)
+}
+
+#[tauri::command]
+fn load_themes(app: AppHandle) -> Result<String, String> {
+    let path = get_themes_file(&app)?;
+    if !path.exists() {
+        return Ok("{}".to_string());
+    }
+    fs::read_to_string(&path)
+        .map_err(|e| format!("Fehler beim Lesen von themes.json: {}", e))
+}
+
+#[tauri::command]
+fn save_themes(app: AppHandle, themes_json: String) -> Result<(), String> {
+    let path = get_themes_file(&app)?;
+    fs::write(&path, themes_json)
+        .map_err(|e| format!("Fehler beim Schreiben von themes.json: {}", e))
+}
+
 /// Tauri Command zum Speichern des gesamten App-States als JSON
 #[tauri::command]
 pub fn save_state(app: AppHandle, state_json: String) -> Result<(), String> {
