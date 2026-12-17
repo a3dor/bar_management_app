@@ -152,6 +152,61 @@ const translations = {
 };
 
 const ICON_OPTIONS = ['Wine', 'Beer', 'GlassWater', 'Wrench', 'ListChecks', 'Droplet', 'Flame', 'Snowflake', 'Clock'];
+
+const DEFAULT_THEMES = {
+    'default-dark': {
+        isDark: true,
+        colors: {
+            bgPrimary: '#111827',
+            bgSecondary: '#030712',
+            bgSurface: '#1f2937',
+            bgHover: '#374151',
+            textPrimary: '#f3f4f6',
+            textSecondary: '#9ca3af',
+            accent: '#3b82f6',
+            border: '#374151',
+            danger: '#ef4444'
+        }
+    },
+    'default-light': {
+        isDark: false,
+        colors: {
+            bgPrimary: '#f9fafb',
+            bgSecondary: '#ffffff',
+            bgSurface: '#ffffff',
+            bgHover: '#f3f4f6',
+            textPrimary: '#111827',
+            textSecondary: '#4b5563',
+            accent: '#2563eb',
+            border: '#e5e7eb',
+            danger: '#ef4444'
+        }
+    }
+};
+
+const normalizeThemeEntry = (entry, fallbackColors) => {
+    const rawColors = entry?.colors && typeof entry.colors === 'object' ? entry.colors : {};
+    const mergedColors = { ...fallbackColors, ...rawColors };
+    return {
+        isDark: typeof entry?.isDark === 'boolean' ? entry.isDark : false,
+        colors: mergedColors
+    };
+};
+
+const buildThemesWithDefaults = (rawThemesObj = {}) => {
+    const result = {};
+    const baseColors = DEFAULT_THEMES['default-light'].colors;
+
+    Object.entries(rawThemesObj || {}).forEach(([name, entry]) => {
+        if (name !== 'default-dark' && name !== 'default-light') {
+            result[name] = normalizeThemeEntry(entry, baseColors);
+        }
+    });
+
+    result['default-dark'] = normalizeThemeEntry(DEFAULT_THEMES['default-dark'], DEFAULT_THEMES['default-dark'].colors);
+    result['default-light'] = normalizeThemeEntry(DEFAULT_THEMES['default-light'], DEFAULT_THEMES['default-light'].colors);
+    return result;
+};
 const getIconComponent = (name, props) => {
     const icons = { Wine, Beer, GlassWater, Wrench, ListChecks };
     const Comp = icons[name] || File;
