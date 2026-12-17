@@ -266,7 +266,8 @@ const parseFraction = (val) => {
 
 export default function App() {
     const [lang, setLang] = useState('de');
-    const [theme, setTheme] = useState('dark');
+    const [themes, setThemes] = useState(() => buildThemesWithDefaults({}));
+    const [theme, setTheme] = useState('default-dark');
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [defaultUnit, setDefaultUnit] = useState('ml');
 
@@ -286,14 +287,37 @@ export default function App() {
 
     const [isLoaded, setIsLoaded] = useState(false);
 
-    // 1. Daten beim Start laden
+    // 1. Daten & Themes beim Start laden (themes.json anlegen & Defaults überschreiben)
     useEffect(() => {
-        invoke('load_state').then((data) => {
-            if (data && data !== "{}") {
+        Promise.all([
+            invoke('load_state').catch((err) => {
+                console.error(err);
+                return "{}";
+            }),
+            invoke('load_themes').catch((err) => {
+                console.error(err);
+                return "{}";
+            })
+        ]).then(([stateData, themesData]) => {
+            let parsedThemes = {};
+            try {
+                if (themesData && themesData !== "{}") {
+                    parsedThemes = JSON.parse(themesData);
+                }
+            } catch (e) {
+                console.error("Fehler beim Parsen von themes.json", e);
+            }
+
+            const mergedThemes = buildThemesWithDefaults(parsedThemes);
+            setThemes(mergedThemes);
+            invoke('save_themes', { themesJson: JSON.stringify(mergedThemes, null, 2) }).catch(console.error);
+
+            let loadedThemeName = null;
+            if (stateData && stateData !== "{}") {
                 try {
-                    const parsed = JSON.parse(data);
+                    const parsed = JSON.parse(stateData);
                     if (parsed.lang) setLang(parsed.lang);
-                    if (parsed.theme) setTheme(parsed.theme);
+                    if (parsed.theme) loadedThemeName = parsed.theme;
                     if (parsed.defaultUnit) setDefaultUnit(parsed.defaultUnit);
                     if (parsed.equipment) setEquipment(parsed.equipment);
                     if (parsed.glasses) setGlasses(parsed.glasses);
@@ -306,8 +330,15 @@ export default function App() {
                     console.error("Fehler beim Parsen der Speicherdaten", e);
                 }
             }
+
+            if (loadedThemeName && mergedThemes[loadedThemeName]) {
+                setTheme(loadedThemeName);
+            } else {
+                setTheme('default-dark');
+            }
+
             setIsLoaded(true);
-        }).catch(console.error);
+        });
     }, []);
 
     // 2. Daten automatisch speichern, wenn sich Zustände ändern
