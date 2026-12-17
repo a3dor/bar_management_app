@@ -25,7 +25,28 @@ Customizable export fields (description, image, ABV, labels, ingredients, amount
 Dedicated export lists for ingredients, glasses, and equipment.
 
 # Customization
-5 built-in themes (Light, Dark, Pastel Blue, Pastel Pink, Pastel Green).
+Adding custom themes with themes.json:
+```JSON
+{
+    "ocean-breeze": {
+        "isDark": false,
+        "colors": {
+            "bgPrimary": "#eff6ff",
+            "bgSecondary": "#dbeafe",
+            "bgSurface": "#ffffff",
+            "bgHover": "#bfdbfe",
+            "textPrimary": "#0f172a",
+            "textSecondary": "#475569",
+            "accent": "#0284c7",
+            "border": "#93c5fd",
+            "danger": "#dc2626"
+        }
+    },
+    "default-dark": { "...": "wird beim Start automatisch gesetzt/überschrieben" },
+    "default-light": { "...": "wird beim Start automatisch gesetzt/überschrieben" }
+}
+```
+
 Multilingual interface (English & German).
 Local storage via the Tauri backend (load_state / save_state) — all data stays on your device.
 
