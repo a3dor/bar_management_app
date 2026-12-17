@@ -583,11 +583,11 @@ const Sidebar = ({ isOpen }) => {
                 <div>
                     <label className="text-xs opacity-70 block mb-1">{t('theme')}</label>
                     <select value={theme} onChange={e => setTheme(e.target.value)} className="w-full p-2 text-sm rounded border border-gray-300 dark:border-gray-700">
-                        <option value="light">{t('light')}</option>
-                        <option value="dark">{t('dark')}</option>
-                        <option value="pastelBlue">{t('pastelBlue')}</option>
-                        <option value="pastelPink">{t('pastelPink')}</option>
-                        <option value="pastelGreen">{t('pastelGreen')}</option>
+                        {Object.keys(themes || {}).map(themeName => (
+                            <option key={themeName} value={themeName}>
+                                {themeName}
+                            </option>
+                        ))}
                     </select>
                 </div>
                 <div>
