@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "bar_recipe_book",
+  "productName": "Bar Management App",
   "version": "0.1.0",
-  "identifier": "com.benni.bar_recipe_book",
+  "identifier": "com.benni.bar_management_app",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -12,9 +12,9 @@
   "app": {
     "windows": [
       {
-        "title": "bar_recipe_book",
-        "width": 800,
-        "height": 600
+        "title": "Bar Management App",
+        "width": 1200,
+        "height": 800
       }
     ],
     "security": {
