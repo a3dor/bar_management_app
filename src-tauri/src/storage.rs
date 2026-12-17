@@ -36,7 +36,7 @@ fn get_themes_file(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
-fn load_themes(app: AppHandle) -> Result<String, String> {
+pub fn load_themes(app: AppHandle) -> Result<String, String> {
     let path = get_themes_file(&app)?;
     if !path.exists() {
         return Ok("{}".to_string());
@@ -46,7 +46,7 @@ fn load_themes(app: AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn save_themes(app: AppHandle, themes_json: String) -> Result<(), String> {
+pub fn save_themes(app: AppHandle, themes_json: String) -> Result<(), String> {
     let path = get_themes_file(&app)?;
     fs::write(&path, themes_json)
         .map_err(|e| format!("Fehler beim Schreiben von themes.json: {}", e))
