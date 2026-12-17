@@ -82,3 +82,13 @@ Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, son
 Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
 - Wenn man eine Zutat auf "fest" stellt, hat sie keinen Alkoholgehalt mehr. D.h. man kann ihn nicht mehr einstellen, er wird nicht einberechnet bei den Drinks und er wird im Verzeichnis in der Karte der Zutat nicht mehr angezeigt. Das ist nicht äquivalent zu alkoholfrei.
 Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+# UI-Rework-01
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+- Der Code soll so verändert werden, dass alle Themes gleich einfach implementiert werden können. Sie sollen aus einer JSON Datei ausgelesen werden. In dieser Datei sind dann die einzelnen Farben benannt und mit HEX codes versehen. Das Programm liest dies dann aus und überträgt es an alle Stellen. Wenn die JSON nicht existiert, soll sie erstellt werden. die beiden Themes default-dark und default-light sollen hardcoded sein und beim Start im JSON überschrieben bzw. hinzugefügt werden. Wenn Du dafür RUST schreiben muss, gib mir ebenfalls den Code und sag mir, was sonst wo implementiert werden muss.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+# UI-Rework-02
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+- Momentan ist das gesamte Fenster einfach nur grau. An vielen Stellen sind Farben immer noch hardcoded. Es sollen keine Farben mehr hardcoded sein, an Stellen die nicht die default themes darstellen. Alles soll vom aktuellen Theme kommen.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
