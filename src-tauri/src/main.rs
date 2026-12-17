@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    bar_recipe_book_lib::run()
+    bar_management_app_lib::run()
 }
