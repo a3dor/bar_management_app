@@ -1,0 +1,1989 @@
+import React, { useState, useEffect, createContext, useContext } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import {
+    Home, ChevronLeft, ChevronRight, Settings, Menu, Plus, Trash2, Edit,
+    Wine, Beer, GlassWater, ListChecks, Wrench, AlertTriangle,
+    Download, X, Folder, File, Check, Image as ImageIcon
+} from 'lucide-react';
+
+const translations = {
+    de: {
+        home: "Startseite",
+        bars: "Bars",
+        drinks: "Drinks",
+        ingredients: "Zutaten",
+        glasses: "Gläser",
+        equipment: "Ausrüstung",
+        settings: "Einstellungen",
+        theme: "Design-Schema",
+        language: "Sprache",
+        light: "Hell",
+        dark: "Dunkel",
+        pastelBlue: "Pastell Blau",
+        pastelPink: "Pastell Pink",
+        pastelGreen: "Pastell Grün",
+        add: "Hinzufügen",
+        edit: "Bearbeiten",
+        delete: "Löschen",
+        save: "Speichern",
+        cancel: "Abbrechen",
+        name: "Name",
+        description: "Beschreibung",
+        capacity: "Kapazität",
+        image: "Bild URL",
+        noImage: "Kein Bild",
+        icon: "Icon",
+        abv: "Alkoholgehalt (%)",
+        category: "Kategorie",
+        subCategory: "Unterkategorien",
+        root: "Hauptverzeichnis",
+        search: "Suchen...",
+        amount: "Menge",
+        unit: "Einheit",
+        glass: "Glas",
+        tags: "Tags",
+        steps: "Schritte",
+        labels: "Labels",
+        addLabel: "Label hinzufügen",
+        nonAlcoholic: "alkoholfrei",
+        withAlcohol: "mit Alkohol",
+        barInventory: "Bar-Inventar",
+        export: "Exportieren",
+        missingWarning: "Fehlende Zutaten / Ausrüstung:",
+        missingIngredients: "Fehlende Zutaten",
+        missingEquipment: "Fehlende Ausrüstung",
+        availableDrinks: "Verfügbare Drinks",
+        addDrinkToBar: "Drink zur Bar hinzufügen",
+        barDrinks: "Drinks der Bar",
+        exportOptions: "Export-Optionen",
+        exportType: "Export-Typ",
+        barMenu: "Bar-Karte",
+        prepMenu: "Zubereitungskarte",
+        sortByCategory: "Nach Kategorie sortieren",
+        showIngredients: "Zutaten anzeigen",
+        showAmount: "Gesamtmenge anzeigen",
+        showImage: "Bild anzeigen",
+        showDescription: "Beschreibung anzeigen",
+        showAbv: "Alkoholgehalt anzeigen",
+        showLabels: "Labels anzeigen",
+        exportBtn: "Als PDF Exportieren",
+        empty: "Noch keine Einträge vorhanden.",
+        confirmDelete: "Wirklich löschen?",
+        defaultUnit: "Standardeinheit",
+        unitType: "Maßeinheit",
+        solid: "Fest",
+        liquid: "Flüssig",
+        imageUpload: "Lokales Bild hochladen",
+        portrait: "Hochformat (Portrait)",
+        landscape: "Querformat (Landscape)",
+        orientation: "Ausrichtung"
+    },
+    en: {
+        home: "Home",
+        bars: "Bars",
+        drinks: "Drinks",
+        ingredients: "Ingredients",
+        glasses: "Glasses",
+        equipment: "Equipment",
+        settings: "Settings",
+        theme: "Theme",
+        language: "Language",
+        light: "Light",
+        dark: "Dark",
+        pastelBlue: "Pastel Blue",
+        pastelPink: "Pastel Pink",
+        pastelGreen: "Pastel Green",
+        add: "Add",
+        edit: "Edit",
+        delete: "Delete",
+        save: "Save",
+        cancel: "Cancel",
+        name: "Name",
+        description: "Description",
+        capacity: "Capacity",
+        image: "Image URL",
+        noImage: "No Image",
+        icon: "Icon",
+        abv: "ABV (%)",
+        category: "Category",
+        subCategory: "Sub-Categories",
+        root: "Root",
+        search: "Search...",
+        amount: "Amount",
+        unit: "Unit",
+        glass: "Glass",
+        tags: "Tags",
+        steps: "Steps",
+        labels: "Labels",
+        addLabel: "Add Label",
+        nonAlcoholic: "non-alcoholic",
+        withAlcohol: "alcoholic",
+        barInventory: "Bar Inventory",
+        export: "Export",
+        missingWarning: "Missing Ingredients / Equipment:",
+        missingIngredients: "Missing Ingredients",
+        missingEquipment: "Missing Equipment",
+        availableDrinks: "Available Drinks",
+        addDrinkToBar: "Add Drink to Bar",
+        barDrinks: "Bar's Drinks",
+        exportOptions: "Export Options",
+        exportType: "Export Type",
+        barMenu: "Bar Menu",
+        prepMenu: "Preparation Menu",
+        sortByCategory: "Sort by Category",
+        showIngredients: "Show Ingredients",
+        showAmount: "Show Total Amount",
+        showImage: "Show Image",
+        showDescription: "Show Description",
+        showAbv: "Show ABV",
+        showLabels: "Show Labels",
+        exportBtn: "Export as PDF",
+        empty: "No entries yet.",
+        confirmDelete: "Really delete?",
+        defaultUnit: "Default Unit",
+        unitType: "Unit Type",
+        solid: "Solid",
+        liquid: "Liquid",
+        imageUpload: "Upload Local Image",
+        portrait: "Portrait",
+        landscape: "Landscape",
+        orientation: "Orientation"
+    }
+};
+
+const ICON_OPTIONS = ['Wine', 'Beer', 'GlassWater', 'Wrench', 'ListChecks', 'Droplet', 'Flame', 'Snowflake', 'Clock'];
+const getIconComponent = (name, props) => {
+    const icons = { Wine, Beer, GlassWater, Wrench, ListChecks };
+    const Comp = icons[name] || File;
+    return <Comp {...props} />;
+};
+
+const AppContext = createContext();
+
+const generateId = () => Math.random().toString(36).substr(2, 9);
+const getRandomColor = () => {
+    const colors = ['#f87171', '#fb923c', '#fbbf24', '#a3e635', '#34d399', '#2dd4bf', '#38bdf8', '#818cf8', '#c084fc', '#f472b6'];
+    return colors[Math.floor(Math.random() * colors.length)];
+};
+const convertVolume = (value, fromUnit, toUnit) => {
+    const num = Math.max(0, parseFloat(value) || 0);
+    if (fromUnit === toUnit) {
+        return toUnit === 'oz' ? Math.round(num * 10) / 10 : Math.round(num);
+    }
+    if (fromUnit === 'ml' && toUnit === 'oz') {
+        return Math.round((num / 30) * 10) / 10;
+    }
+    if (fromUnit === 'oz' && toUnit === 'ml') {
+        return Math.round(num * 30);
+    }
+    return num;
+};
+
+const calculateAmountInMl = (amount, unit) => {
+    if (unit === 'Stück' || unit === 'pcs') return 0; // Feste Zutaten zählen nicht als Flüssigkeitsvolumen
+    const amt = parseFloat(amount) || 0;
+    if (unit === 'oz') return amt * 30;
+    if (unit === 'L') return amt * 1000;
+    return amt;
+};
+
+const formatCapacity = (capacity, unit) => {
+    const num = Math.max(0, parseFloat(capacity) || 0);
+    const rounded = unit === 'oz' ? Math.round(num * 10) / 10 : Math.round(num);
+    return `${rounded} ${unit}`;
+};
+
+const isValidFraction = (val) => {
+    if (val === '' || val === '0') return true;
+    // Erlaubt ganze Zahlen >= 0 oder gewöhnliche Brüche wie 1/2, 2/3, 3/4 (Zähler >= 0, Nenner >= 1)
+    return /^(0|[1-9]\d*)(\/[1-9]\d*)?$/.test(String(val).trim());
+};
+
+const parseFraction = (val) => {
+    if (!val) return 0;
+    const str = String(val).trim();
+    if (str.includes('/')) {
+        const [num, den] = str.split('/').map(Number);
+        return den ? num / den : 0;
+    }
+    return parseFloat(str) || 0;
+};
+
+export default function App() {
+    const [lang, setLang] = useState('de');
+    const [theme, setTheme] = useState('dark');
+    const [sidebarOpen, setSidebarOpen] = useState(true);
+    const [defaultUnit, setDefaultUnit] = useState('ml');
+
+    const [history, setHistory] = useState([{ path: 'home', params: {} }]);
+    const [historyIndex, setHistoryIndex] = useState(0);
+
+    const [equipment, setEquipment] = useState([]);
+    const [glasses, setGlasses] = useState([]);
+    const [categories, setCategories] = useState({ ingredients: [], drinks: [] });
+    const [ingredients, setIngredients] = useState([]);
+    const [drinks, setDrinks] = useState([]);
+    const [bars, setBars] = useState([]);
+    const [labelColors, setLabelColors] = useState({});
+
+    // Custom alert/confirm modal state (Replaces window.confirm)
+    const [customConfirm, setCustomConfirm] = useState({ open: false, title: "", message: "", onConfirm: null });
+
+    const [isLoaded, setIsLoaded] = useState(false);
+
+    // 1. Daten beim Start laden
+    useEffect(() => {
+        invoke('load_state').then((data) => {
+            if (data && data !== "{}") {
+                try {
+                    const parsed = JSON.parse(data);
+                    if (parsed.lang) setLang(parsed.lang);
+                    if (parsed.theme) setTheme(parsed.theme);
+                    if (parsed.defaultUnit) setDefaultUnit(parsed.defaultUnit);
+                    if (parsed.equipment) setEquipment(parsed.equipment);
+                    if (parsed.glasses) setGlasses(parsed.glasses);
+                    if (parsed.categories) setCategories(parsed.categories);
+                    if (parsed.ingredients) setIngredients(parsed.ingredients);
+                    if (parsed.drinks) setDrinks(parsed.drinks);
+                    if (parsed.bars) setBars(parsed.bars);
+                    if (parsed.labelColors) setLabelColors(parsed.labelColors);
+                } catch (e) {
+                    console.error("Fehler beim Parsen der Speicherdaten", e);
+                }
+            }
+            setIsLoaded(true);
+        }).catch(console.error);
+    }, []);
+
+    // 2. Daten automatisch speichern, wenn sich Zustände ändern
+    useEffect(() => {
+        if (!isLoaded) return; // Nicht speichern, bevor die Daten geladen wurden
+
+        const stateToSave = {
+            lang, theme, defaultUnit, equipment, glasses,
+            categories, ingredients, drinks, bars, labelColors
+        };
+
+        invoke('save_state', { stateJson: JSON.stringify(stateToSave) })
+            .catch(console.error);
+
+    }, [lang, theme, defaultUnit, equipment, glasses, categories, ingredients, drinks, bars, labelColors, isLoaded]);
+
+    const t = (key) => translations[lang][key] || key;
+
+    const navigate = (path, params = {}) => {
+        const newHistory = history.slice(0, historyIndex + 1);
+        newHistory.push({ path, params });
+        setHistory(newHistory);
+        setHistoryIndex(newHistory.length - 1);
+    };
+    const goBack = () => setHistoryIndex(Math.max(0, historyIndex - 1));
+    const goForward = () => setHistoryIndex(Math.min(history.length - 1, historyIndex + 1));
+    const currentPage = history[historyIndex];
+
+    useEffect(() => {
+        document.documentElement.className = theme;
+    }, [theme]);
+
+    const changeDefaultUnit = (newUnit) => {
+        if (newUnit === defaultUnit) return;
+        const oldUnit = defaultUnit;
+
+        setGlasses(prev => prev.map(g => {
+            const capacityMl = g.capacityMl !== undefined
+                ? g.capacityMl
+                : convertVolume(g.capacity, oldUnit, 'ml');
+            const capacityOz = g.capacityOz !== undefined
+                ? g.capacityOz
+                : convertVolume(g.capacity, oldUnit, 'oz');
+
+            return {
+                ...g,
+                capacityMl,
+                capacityOz,
+                capacity: newUnit === 'oz' ? capacityOz : capacityMl
+            };
+        }));
+
+        setDrinks(prev => prev.map(d => ({
+            ...d,
+            ingredients: (d.ingredients || []).map(ingReq => {
+                if (ingReq.unit === 'Stück' || ingReq.unit === 'pcs') return ingReq;
+                const from = ingReq.unit === 'oz' || ingReq.unit === 'ml' ? ingReq.unit : oldUnit;
+                const amountMl = ingReq.amountMl !== undefined
+                    ? ingReq.amountMl
+                    : convertVolume(ingReq.amount, from, 'ml');
+                const amountOz = ingReq.amountOz !== undefined
+                    ? ingReq.amountOz
+                    : convertVolume(ingReq.amount, from, 'oz');
+
+                return {
+                    ...ingReq,
+                    amountMl,
+                    amountOz,
+                    amount: newUnit === 'oz' ? amountOz : amountMl,
+                    unit: newUnit
+                };
+            })
+        })));
+
+        setDefaultUnit(newUnit);
+    };
+
+    const ctx = {
+        lang, setLang, theme, setTheme, t, navigate, goBack, goForward, currentPage, historyIndex, historyLength: history.length,
+        equipment, setEquipment, glasses, setGlasses, categories, setCategories, ingredients, setIngredients, drinks, setDrinks,
+        bars, setBars, labelColors, setLabelColors, defaultUnit, setDefaultUnit: changeDefaultUnit, customConfirm, setCustomConfirm
+    };
+
+    const themeClasses = {
+        light: 'bg-gray-50 text-gray-900',
+        dark: 'bg-gray-900 text-gray-100',
+        pastelBlue: 'bg-blue-50 text-slate-800',
+        pastelPink: 'bg-pink-50 text-rose-900',
+        pastelGreen: 'bg-green-50 text-emerald-900',
+    };
+
+    const currentThemeClass = themeClasses[theme] || themeClasses.dark;
+
+    return (
+        <AppContext.Provider value={ctx}>
+            <div className={`flex h-screen w-full font-sans overflow-hidden transition-colors duration-300 ${currentThemeClass}`}>
+                <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
+                <main className="flex-1 flex flex-col h-full overflow-hidden">
+                    <TopBar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+                    <div className="flex-1 overflow-y-auto p-6 printable-area">
+                        <PageRouter />
+                    </div>
+                </main>
+            </div>
+
+            {/* Custom Confirm Modal (Safety replacement for alert/confirm) */}
+            {customConfirm.open && (
+                <div className="fixed inset-0 bg-black/60 z-[999] flex items-center justify-center p-4 backdrop-blur-sm">
+                    <div className="bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 max-w-md w-full p-6 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 animate-in fade-in zoom-in-95 duration-150">
+                        <h3 className="text-xl font-bold mb-2 flex items-center gap-2 text-red-500">
+                            <AlertTriangle size={24} /> {customConfirm.title}
+                        </h3>
+                        <p className="opacity-90 mb-6 text-sm">{customConfirm.message}</p>
+                        <div className="flex justify-end gap-3">
+                            <Button variant="ghost" onClick={() => setCustomConfirm({ open: false, title: "", message: "", onConfirm: null })}>
+                                {t('cancel')}
+                            </Button>
+                            <Button variant="danger" onClick={() => { customConfirm.onConfirm(); setCustomConfirm({ open: false, title: "", message: "", onConfirm: null }); }}>
+                                {t('delete')}
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Global CSS Inject to ensure Select Dropdowns match the Theme */}
+            <style>{`
+        select {
+          background-color: ${theme === 'dark' ? '#1f2937' : theme === 'pastelBlue' ? '#e2e8f0' : theme === 'pastelPink' ? '#ffe4e6' : theme === 'pastelGreen' ? '#d1fae5' : '#ffffff'} !important;
+          color: ${theme === 'dark' ? '#f3f4f6' : '#111827'} !important;
+        }
+        select option {
+          background-color: ${theme === 'dark' ? '#111827' : '#ffffff'} !important;
+          color: ${theme === 'dark' ? '#f3f4f6' : '#111827'} !important;
+        }
+        @media print {
+          body * { visibility: hidden; }
+          .print-area-wrapper, .print-area-wrapper * { visibility: visible; }
+          .print-area-wrapper { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 20px; }
+        }
+      `}</style>
+        </AppContext.Provider>
+    );
+}
+
+const TopBar = ({ sidebarOpen, setSidebarOpen }) => {
+    const { goBack, goForward, historyIndex, historyLength, navigate, theme } = useContext(AppContext);
+    const isDark = theme === 'dark';
+    return (
+        <header className={`flex items-center justify-between p-4 border-b ${isDark ? 'border-gray-800' : 'border-gray-200'}`}>
+            <div className="flex items-center gap-4">
+                <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 hover:bg-black/10 dark:hover:bg-white/10 rounded-lg transition-colors">
+                    <Menu size={20} />
+                </button>
+                <div className="flex items-center gap-2">
+                    <button onClick={goBack} disabled={historyIndex === 0} className="p-2 disabled:opacity-30 hover:bg-black/10 dark:hover:bg-white/10 rounded-lg transition-colors">
+                        <ChevronLeft size={20} />
+                    </button>
+                    <button onClick={goForward} disabled={historyIndex === historyLength - 1} className="p-2 disabled:opacity-30 hover:bg-black/10 dark:hover:bg-white/10 rounded-lg transition-colors">
+                        <ChevronRight size={20} />
+                    </button>
+                    <button onClick={() => navigate('home')} className="p-2 hover:bg-black/10 dark:hover:bg-white/10 rounded-lg transition-colors">
+                        <Home size={20} />
+                    </button>
+                </div>
+            </div>
+        </header>
+    );
+};
+
+const Sidebar = ({ isOpen }) => {
+    const { t, theme, setTheme, lang, setLang, defaultUnit, setDefaultUnit, navigate, currentPage } = useContext(AppContext);
+    const isDark = theme === 'dark';
+
+    if (!isOpen) return null;
+
+    const navItem = (path, icon, label) => (
+        <button
+            onClick={() => navigate(path)}
+            className={`w-full flex items-center gap-3 p-3 rounded-lg text-left transition-colors
+        ${currentPage.path === path ? (isDark ? 'bg-white/10 text-white' : 'bg-black/10') : 'hover:bg-black/5 dark:hover:bg-white/5 text-inherit opacity-85'}`}
+        >
+            {icon} <span className="font-medium">{label}</span>
+        </button>
+    );
+
+    return (
+        <div className={`w-64 flex flex-col border-r ${isDark ? 'border-gray-800 bg-gray-950' : 'border-gray-200 bg-white'}`}>
+            <div className="p-6 font-bold text-xl tracking-wider text-blue-600 dark:text-blue-400">BAR BOOK</div>
+
+            <nav className="flex-1 px-4 space-y-2 overflow-y-auto">
+                {navItem('home', <Home size={18}/>, t('home'))}
+                {navItem('bars', <Wine size={18}/>, t('bars'))}
+                {navItem('drinks', <Wine size={18}/>, t('drinks'))}
+                {navItem('ingredients', <ListChecks size={18}/>, t('ingredients'))}
+                {navItem('glasses', <GlassWater size={18}/>, t('glasses'))}
+                {navItem('equipment', <Wrench size={18}/>, t('equipment'))}
+            </nav>
+
+            <div className={`p-4 border-t ${isDark ? 'border-gray-800' : 'border-gray-200'} space-y-4`}>
+                <div className="flex items-center gap-2 text-sm opacity-85">
+                    <Settings size={16} /> <span className="font-semibold">{t('settings')}</span>
+                </div>
+
+                {/* Standardeinheit Toggle Option */}
+                <div>
+                    <label className="text-xs opacity-70 block mb-1">{t('defaultUnit')}</label>
+                    <div className="flex rounded-md p-0.5 bg-gray-100 dark:bg-gray-800">
+                        <button
+                            onClick={() => setDefaultUnit('ml')}
+                            className={`flex-1 py-1 text-xs font-semibold rounded ${defaultUnit === 'ml' ? 'bg-white dark:bg-gray-700 shadow text-blue-600 dark:text-blue-400' : 'opacity-65'}`}
+                        >
+                            ml
+                        </button>
+                        <button
+                            onClick={() => setDefaultUnit('oz')}
+                            className={`flex-1 py-1 text-xs font-semibold rounded ${defaultUnit === 'oz' ? 'bg-white dark:bg-gray-700 shadow text-blue-600 dark:text-blue-400' : 'opacity-65'}`}
+                        >
+                            oz
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label className="text-xs opacity-70 block mb-1">{t('theme')}</label>
+                    <select value={theme} onChange={e => setTheme(e.target.value)} className="w-full p-2 text-sm rounded border border-gray-300 dark:border-gray-700">
+                        <option value="light">{t('light')}</option>
+                        <option value="dark">{t('dark')}</option>
+                        <option value="pastelBlue">{t('pastelBlue')}</option>
+                        <option value="pastelPink">{t('pastelPink')}</option>
+                        <option value="pastelGreen">{t('pastelGreen')}</option>
+                    </select>
+                </div>
+                <div>
+                    <label className="text-xs opacity-70 block mb-1">{t('language')}</label>
+                    <select value={lang} onChange={e => setLang(e.target.value)} className="w-full p-2 text-sm rounded border border-gray-300 dark:border-gray-700">
+                        <option value="de">Deutsch</option>
+                        <option value="en">English</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const PageRouter = () => {
+    const { currentPage } = useContext(AppContext);
+    switch (currentPage.path) {
+        case 'home': return <HomeView />;
+        case 'equipment': return <EquipmentView />;
+        case 'glasses': return <GlassesView />;
+        case 'ingredients': return <NestedView type="ingredients" />;
+        case 'drinks': return <NestedView type="drinks" />;
+        case 'bars': return <BarsView />;
+        case 'barDetail': return <BarDetailView barId={currentPage.params.id} />;
+        default: return <HomeView />;
+    }
+};
+
+const ImageUploader = ({ label, value, onChange }) => {
+    const { t } = useContext(AppContext);
+    const handleFile = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                onChange(reader.result);
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+
+    return (
+        <div className="mb-4">
+            <label className="block text-sm mb-1 opacity-80">{label}</label>
+            <div className="flex gap-2 items-center">
+                <input
+                    type="text"
+                    value={value && value.startsWith('data:') ? 'Lokal geladenes Bild' : value}
+                    onChange={e => onChange(e.target.value)}
+                    placeholder="https://..."
+                    className="flex-1 p-2 rounded border bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-gray-300 dark:border-gray-700 focus:outline-none"
+                />
+                <label className="cursor-pointer px-3 py-2 bg-gray-200 dark:bg-gray-700 rounded hover:bg-gray-300 dark:hover:bg-gray-600 text-sm font-semibold transition-all shrink-0">
+                    {t('imageUpload')}
+                    <input type="file" accept="image/*" onChange={handleFile} className="hidden" />
+                </label>
+            </div>
+        </div>
+    );
+};
+
+// --- SHARED UI COMPONENTS ---
+const Button = ({ children, onClick, variant = 'primary', icon: Icon, className = '', disabled=false }) => {
+    const { theme } = useContext(AppContext);
+    const base = "px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-all disabled:opacity-50 select-none shadow-sm";
+    let vClass = "";
+    if (variant === 'primary') vClass = "bg-blue-600 text-white hover:bg-blue-700 hover:shadow-md";
+    if (variant === 'danger') vClass = "bg-red-500 text-white hover:bg-red-600 hover:shadow-md";
+    if (variant === 'ghost') vClass = "hover:bg-black/10 dark:hover:bg-white/10";
+
+    return (
+        <button onClick={onClick} className={`${base} ${vClass} ${className}`} disabled={disabled}>
+            {Icon && <Icon size={16} />}
+            {children}
+        </button>
+    );
+};
+
+const Input = ({ label, value, onChange, type = "text", placeholder = "", multiline = false, min, step }) => {
+    const { theme } = useContext(AppContext);
+    const isDark = theme === 'dark';
+    const c = `w-full p-2 rounded border focus:outline-none focus:ring-2 focus:ring-blue-500 ${isDark ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-300'}`;
+    return (
+        <div className="mb-4">
+            {label && <label className="block text-sm mb-1 opacity-80">{label}</label>}
+            {multiline ? (
+                <textarea value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className={c} rows={3} />
+            ) : (
+                <input type={type} min={min} step={step} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className={c} />
+            )}
+        </div>
+    );
+};
+
+const Modal = ({ title, onClose, children }) => {
+    const { theme } = useContext(AppContext);
+    const isDark = theme === 'dark';
+    return (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+            <div className={`w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl shadow-2xl flex flex-col ${isDark ? 'bg-gray-900 border border-gray-800 animate-in zoom-in-95' : 'bg-white animate-in zoom-in-95'}`}>
+                <div className={`p-4 border-b flex justify-between items-center sticky top-0 z-10 ${isDark ? 'border-gray-800 bg-gray-900/90' : 'border-gray-200 bg-white/90'}`}>
+                    <h2 className="text-lg font-bold">{title}</h2>
+                    <button onClick={onClose} className="p-1 hover:bg-black/10 dark:hover:bg-white/10 rounded-full transition-colors"><X size={20}/></button>
+                </div>
+                <div className="p-6 flex-1">
+                    {children}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const ListItem = ({ title, subtitle, image, icon, onEdit, onDelete, rightElement }) => {
+    const { theme } = useContext(AppContext);
+    const isDark = theme === 'dark';
+    return (
+        <div className={`flex items-center p-4 mb-2 rounded-lg border group transition-all ${isDark ? 'bg-gray-800/50 border-gray-700 hover:bg-gray-800' : 'bg-white border-gray-200 hover:bg-gray-50 shadow-sm'}`}>
+            <div className="w-12 h-12 rounded bg-black/10 dark:bg-white/10 flex items-center justify-center overflow-hidden shrink-0">
+                {image ? <img src={image} alt="" className="w-full h-full object-cover"/> : (icon ? getIconComponent(icon, {size: 24}) : <ImageIcon size={24} className="opacity-50"/>)}
+            </div>
+            <div className="ml-4 flex-1">
+                <h4 className="font-semibold">{title}</h4>
+                {subtitle && <p className="text-sm opacity-75">{subtitle}</p>}
+            </div>
+            <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                {rightElement}
+                {onEdit && <button onClick={onEdit} className="p-2 hover:bg-black/10 dark:hover:bg-white/10 rounded text-blue-500"><Edit size={18}/></button>}
+                {onDelete && <button onClick={onDelete} className="p-2 hover:bg-black/10 dark:hover:bg-white/10 rounded text-red-500"><Trash2 size={18}/></button>}
+            </div>
+        </div>
+    );
+};
+
+const DrinkCard = ({ drink, onEdit, onDelete, rightElement, hasWarning = false, warningTooltip = '' }) => {
+    const { labelColors, t } = useContext(AppContext);
+    const calculatedAbv = parseFloat(drink.calculatedAbv) || 0;
+    const isAlcoholfrei = calculatedAbv === 0;
+
+    return (
+        <div className={`flex items-center justify-between p-4 mb-2 rounded-xl border bg-white dark:bg-gray-800/60 group transition-all shadow-sm ${
+            hasWarning
+                ? 'border-red-500 dark:border-red-500 ring-1 ring-red-500/40'
+                : 'border-gray-200 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-400'
+        }`}>
+            <div className="flex-1">
+                <h3 className="text-xl font-bold tracking-tight text-gray-900 dark:text-gray-50">{drink.name}</h3>
+                <p className="text-sm font-semibold opacity-75 mt-1 text-blue-600 dark:text-blue-400">
+                    {isAlcoholfrei ? t('nonAlcoholic') : `${calculatedAbv}% ABV`}
+                </p>
+            </div>
+            <div className="flex flex-col items-end gap-2">
+                <div className="flex flex-wrap gap-1 max-w-[220px] justify-end">
+                    {drink.labels?.map(lbl => (
+                        <span
+                            key={lbl}
+                            style={{ backgroundColor: labelColors[lbl] || '#aaa' }}
+                            className="px-2.5 py-1 rounded-full text-[11px] font-bold text-white uppercase tracking-wider"
+                        >
+              {lbl}
+            </span>
+                    ))}
+                </div>
+                <div className="flex items-center gap-2">
+                    {hasWarning && (
+                        <span
+                            title={warningTooltip}
+                            className="inline-flex items-center justify-center text-red-500 cursor-help"
+                        >
+                            <AlertTriangle size={20} />
+                        </span>
+                    )}
+                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        {rightElement}
+                    {onEdit && (
+                        <button onClick={onEdit} className="p-1.5 hover:bg-black/5 dark:hover:bg-white/5 rounded text-blue-500 transition-all">
+                            <Edit size={16}/>
+                        </button>
+                    )}
+                    {onDelete && (
+                        <button onClick={onDelete} className="p-1.5 hover:bg-black/5 dark:hover:bg-white/5 rounded text-red-500 transition-all">
+                            <Trash2 size={16}/>
+                        </button>
+                    )}
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const HomeView = () => {
+    const { t, navigate, theme } = useContext(AppContext);
+    const isDark = theme === 'dark';
+
+    const Panel = ({ title, icon: Icon, path }) => (
+        <button onClick={() => navigate(path)} className={`p-8 rounded-2xl flex flex-col items-center justify-center gap-4 transition-all hover:scale-105 shadow-lg border border-transparent hover:border-blue-500/20 ${isDark ? 'bg-gray-800 hover:bg-gray-750' : 'bg-white hover:bg-gray-50'}`}>
+            <Icon size={48} className="text-blue-500 dark:text-blue-400" />
+            <h2 className="text-xl font-bold tracking-wide">{title}</h2>
+        </button>
+    );
+
+    return (
+        <div className="max-w-5xl mx-auto">
+            <h1 className="text-3xl font-bold mb-8 text-center sm:text-left">{t('home')}</h1>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <Panel title={t('bars')} icon={Wine} path="bars" />
+                <Panel title={t('drinks')} icon={Wine} path="drinks" />
+                <Panel title={t('ingredients')} icon={ListChecks} path="ingredients" />
+                <Panel title={t('glasses')} icon={GlassWater} path="glasses" />
+                <Panel title={t('equipment')} icon={Wrench} path="equipment" />
+            </div>
+        </div>
+    );
+};
+
+const EquipmentView = () => {
+    const { t, equipment, setEquipment } = useContext(AppContext);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [editingItem, setEditingItem] = useState(null);
+
+    const [form, setForm] = useState({ name: '', description: '', image: '' });
+
+    const openModal = (item = null) => {
+        setEditingItem(item);
+        setForm(item ? { ...item } : { name: '', description: '', image: '' });
+        setIsModalOpen(true);
+    };
+
+    const handleSave = () => {
+        if (!form.name) return;
+        if (editingItem) {
+            setEquipment(equipment.map(e => e.id === editingItem.id ? { ...form, id: e.id } : e));
+        } else {
+            setEquipment([...equipment, { ...form, id: generateId() }]);
+        }
+        setIsModalOpen(false);
+    };
+
+    return (
+        <div className="max-w-4xl mx-auto">
+            <div className="flex justify-between items-center mb-6">
+                <h1 className="text-2xl font-bold">{t('equipment')}</h1>
+                <Button onClick={() => openModal()} icon={Plus}>{t('add')}</Button>
+            </div>
+
+            {equipment.length === 0 && <p className="opacity-50">{t('empty')}</p>}
+            {equipment.map(item => (
+                <ListItem
+                    key={item.id} title={item.name} subtitle={item.description} image={item.image}
+                    onEdit={() => openModal(item)} onDelete={() => setEquipment(equipment.filter(e => e.id !== item.id))}
+                />
+            ))}
+
+            {isModalOpen && (
+                <Modal title={editingItem ? t('edit') : t('add')} onClose={() => setIsModalOpen(false)}>
+                    <Input label={`${t('name')} *`} value={form.name} onChange={v => setForm({...form, name: v})} />
+                    <Input label={t('description')} value={form.description} onChange={v => setForm({...form, description: v})} multiline />
+                    <ImageUploader label={t('image')} value={form.image} onChange={v => setForm({...form, image: v})} />
+                    <div className="flex justify-end gap-2 mt-6">
+                        <Button variant="ghost" onClick={() => setIsModalOpen(false)}>{t('cancel')}</Button>
+                        <Button onClick={handleSave}>{t('save')}</Button>
+                    </div>
+                </Modal>
+            )}
+        </div>
+    );
+};
+
+const GlassesView = () => {
+    const { t, glasses, setGlasses, defaultUnit } = useContext(AppContext);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [editingItem, setEditingItem] = useState(null);
+    const [form, setForm] = useState({ name: '', capacity: 0, description: '', image: '' });
+
+    const openModal = (item = null) => {
+        setEditingItem(item);
+        setForm(item ? { ...item, capacity: parseFloat(item.capacity) || 0 } : { name: '', capacity: 0, description: '', image: '' });
+        setIsModalOpen(true);
+    };
+
+    const handleSave = () => {
+        const cap = Math.max(0, parseFloat(form.capacity) || 0);
+        if (!form.name) return;
+        const capacityMl = defaultUnit === 'ml' ? Math.round(cap) : convertVolume(cap, 'oz', 'ml');
+        const capacityOz = defaultUnit === 'oz' ? Math.round(cap * 10) / 10 : convertVolume(cap, 'ml', 'oz');
+        const payload = {
+            ...form,
+            capacity: defaultUnit === 'oz' ? capacityOz : capacityMl,
+            capacityMl,
+            capacityOz
+        };
+        if (editingItem) {
+            setGlasses(glasses.map(e => e.id === editingItem.id ? { ...payload, id: e.id } : e));
+        } else {
+            setGlasses([...glasses, { ...payload, id: generateId() }]);
+        }
+        setIsModalOpen(false);
+    };
+
+    return (
+        <div className="max-w-4xl mx-auto">
+            <div className="flex justify-between items-center mb-6">
+                <h1 className="text-2xl font-bold">{t('glasses')}</h1>
+                <Button onClick={() => openModal()} icon={Plus}>{t('add')}</Button>
+            </div>
+
+            {glasses.length === 0 && <p className="opacity-50">{t('empty')}</p>}
+            {glasses.map(item => (
+                <ListItem
+                    key={item.id}
+                    title={item.name}
+                    subtitle={item.description === '' ? `${formatCapacity(item.capacity, defaultUnit)}` : `${formatCapacity(item.capacity, defaultUnit)} | ${item.description}`}
+                    image={item.image}
+                    onEdit={() => openModal(item)}
+                    onDelete={() => setGlasses(glasses.filter(e => e.id !== item.id))}
+                />
+            ))}
+
+            {isModalOpen && (
+                <Modal title={editingItem ? t('edit') : t('add')} onClose={() => setIsModalOpen(false)}>
+                    <Input label={`${t('name')} *`} value={form.name} onChange={v => setForm({...form, name: v})} />
+                    <Input
+                        type="number"
+                        min="0"
+                        step={defaultUnit === 'oz' ? '0.1' : '1'}
+                        label={`${t('capacity')} (${defaultUnit}) *`}
+                        value={form.capacity}
+                        onChange={v => {
+                            const raw = Math.max(0, parseFloat(v) || 0);
+                            const rounded = defaultUnit === 'oz' ? Math.round(raw * 10) / 10 : Math.round(raw);
+                            setForm({ ...form, capacity: rounded });
+                        }}
+                        placeholder={defaultUnit === 'oz' ? 'z.B. 10.0' : 'z.B. 300'}
+                    />
+                    <Input label={t('description')} value={form.description} onChange={v => setForm({...form, description: v})} multiline />
+                    <ImageUploader label={t('image')} value={form.image} onChange={v => setForm({...form, image: v})} />
+                    <div className="flex justify-end gap-2 mt-6">
+                        <Button variant="ghost" onClick={() => setIsModalOpen(false)}>{t('cancel')}</Button>
+                        <Button onClick={handleSave}>{t('save')}</Button>
+                    </div>
+                </Modal>
+            )}
+        </div>
+    );
+};
+
+const NestedView = ({ type }) => {
+    const { t, categories, setCategories, ingredients, setIngredients, drinks, setDrinks, glasses, labelColors, setLabelColors, defaultUnit, setCustomConfirm } = useContext(AppContext);
+    const [currentFolderId, setCurrentFolderId] = useState(null);
+
+    const cats = categories[type] || [];
+    const currentCats = cats.filter(c => c.parentId === currentFolderId);
+
+    const items = type === 'ingredients' ? ingredients : drinks;
+    const currentItems = items.filter(i => (i.categoryId || null) === (currentFolderId || null));
+
+    const [catModalOpen, setCatModalOpen] = useState(false);
+    const [editingCat, setEditingCat] = useState(null);
+    const [catForm, setCatForm] = useState({ name: '', icon: '' });
+    const [catError, setCatError] = useState('');
+
+    const [itemModalOpen, setItemModalOpen] = useState(false);
+    const [editingItem, setEditingItem] = useState(null);
+
+    // Form states
+    const [ingForm, setIngForm] = useState({ name: '', abv: 0, description: '', image: '', categoryId: currentFolderId, unitType: 'flüssig' });
+    const [drinkForm, setDrinkForm] = useState({ name: '', description: '', image: '', categoryId: currentFolderId, ingredients: [], glassId: '', preparationSteps: [], labels: [] });
+
+    const [newLabel, setNewLabel] = useState("");
+
+    const breadcrumbs = [];
+    let curr = currentFolderId;
+    while (curr) {
+        const c = cats.find(x => x.id === curr);
+        if (c) { breadcrumbs.unshift(c); curr = c.parentId; }
+        else break;
+    }
+
+    const saveCategory = () => {
+        const trimmedName = catForm.name.trim();
+        if (!trimmedName) return;
+
+        const duplicateExists = cats.some(c =>
+            (c.parentId || null) === (currentFolderId || null) &&
+            c.id !== editingCat?.id &&
+            c.name.trim().toLowerCase() === trimmedName.toLowerCase()
+        );
+
+        if (duplicateExists) {
+            setCatError('Ein Verzeichnis mit diesem Namen existiert hier bereits.');
+            return;
+        }
+
+        setCatError('');
+        if (editingCat) {
+            setCategories({ ...categories, [type]: cats.map(c => c.id === editingCat.id ? { ...c, ...catForm, name: trimmedName } : c) });
+        } else {
+            setCategories({ ...categories, [type]: [...cats, { ...catForm, name: trimmedName, id: generateId(), parentId: currentFolderId }] });
+        }
+        setCatModalOpen(false);
+    };
+
+    const deleteCategory = (id) => {
+        setCustomConfirm({
+            open: true,
+            title: t('confirmDelete'),
+            message: "Diese Kategorie und alle ihre Unterkategorien werden gelöscht. Enthaltene Rezepte werden ins Hauptverzeichnis verschoben.",
+            onConfirm: () => {
+                const idsToDelete = [id];
+                let added = true;
+                while(added) {
+                    added = false;
+                    cats.forEach(c => {
+                        if (idsToDelete.includes(c.parentId) && !idsToDelete.includes(c.id)) {
+                            idsToDelete.push(c.id); added = true;
+                        }
+                    });
+                }
+                const newCats = cats.filter(c => !idsToDelete.includes(c.id));
+                setCategories({ ...categories, [type]: newCats });
+
+                if (type === 'ingredients') {
+                    setIngredients(ingredients.map(i => idsToDelete.includes(i.categoryId) ? { ...i, categoryId: null } : i));
+                } else {
+                    setDrinks(drinks.map(i => idsToDelete.includes(i.categoryId) ? { ...i, categoryId: null } : i));
+                }
+            }
+        });
+    };
+
+    const openItemModal = (item = null) => {
+        setEditingItem(item);
+        if (type === 'ingredients') {
+            setIngForm(item ? { ...item, unitType: item.unitType || 'flüssig' } : { name: '', abv: 0, description: '', image: '', categoryId: currentFolderId, unitType: 'flüssig' });
+        } else {
+            setDrinkForm(item ? { ...item, ingredients: item.ingredients || [], preparationSteps: item.preparationSteps || [], labels: item.labels || [] } :
+                { name: '', description: '', image: '', categoryId: currentFolderId, ingredients: [], glassId: '', preparationSteps: [], labels: [] });
+        }
+        setItemModalOpen(true);
+    };
+
+    const saveItem = () => {
+        if (type === 'ingredients') {
+            if (!ingForm.name) return;
+            const normalizedIng = {
+                ...ingForm,
+                abv: ingForm.unitType === 'fest' ? null : Math.max(0, parseFloat(ingForm.abv) || 0),
+                categoryId: ingForm.categoryId || null
+            };
+            if (editingItem) setIngredients(ingredients.map(i => i.id === editingItem.id ? { ...normalizedIng, id: i.id } : i));
+            else setIngredients([...ingredients, { ...normalizedIng, id: generateId() }]);
+        } else {
+            if (!drinkForm.name) return;
+
+            const hasAlcohol = drinkForm.ingredients.some(ingReq => {
+                const ing = ingredients.find(i => i.id === ingReq.ingredientId);
+                return ing && ing.unitType !== 'fest' && parseFloat(ing.abv) > 0;
+            });
+            const autoTags = hasAlcohol ? [t('withAlcohol')] : [t('nonAlcoholic')];
+
+            let totalAlcMl = 0;
+            let totalMl = 0;
+            drinkForm.ingredients.forEach(ingReq => {
+                const ing = ingredients.find(i => i.id === ingReq.ingredientId);
+                if (ing && ing.unitType !== 'fest') {
+                    const ml = calculateAmountInMl(ingReq.amount, ingReq.unit);
+                    totalMl += ml;
+                    totalAlcMl += ml * (parseFloat(ing.abv) || 0) / 100;
+                }
+            });
+            const calculatedAbv = totalMl > 0 ? ((totalAlcMl / totalMl) * 100).toFixed(1) : 0;
+
+            const normalizedIngredients = (drinkForm.ingredients || []).map(ingReq => {
+                const ing = ingredients.find(i => i.id === ingReq.ingredientId);
+                if (ing?.unitType === 'fest' || ingReq.unit === 'Stück' || ingReq.unit === 'pcs') {
+                    return { ...ingReq, unit: 'Stück' };
+                }
+                const amt = Math.max(0, parseFloat(ingReq.amount) || 0);
+                const amountMl = defaultUnit === 'ml' ? Math.round(amt) : convertVolume(amt, 'oz', 'ml');
+                const amountOz = defaultUnit === 'oz' ? Math.round(amt * 10) / 10 : convertVolume(amt, 'ml', 'oz');
+                return {
+                    ...ingReq,
+                    amount: defaultUnit === 'oz' ? amountOz : amountMl,
+                    amountMl,
+                    amountOz,
+                    unit: defaultUnit
+                };
+            });
+
+            const finalDrink = { ...drinkForm, ingredients: normalizedIngredients, tags: autoTags, calculatedAbv };
+            if (editingItem) setDrinks(drinks.map(i => i.id === editingItem.id ? { ...finalDrink, id: i.id } : i));
+            else setDrinks([...drinks, { ...finalDrink, id: generateId() }]);
+        }
+        setItemModalOpen(false);
+    };
+
+    const deleteItem = (id) => {
+        setCustomConfirm({
+            open: true,
+            title: t('confirmDelete'),
+            message: "Dieser Eintrag wird unwiderruflich gelöscht.",
+            onConfirm: () => {
+                if (type === 'ingredients') setIngredients(ingredients.filter(i => i.id !== id));
+                else setDrinks(drinks.filter(i => i.id !== id));
+            }
+        });
+    };
+
+    const addLabel = (e) => {
+        e.preventDefault();
+        if (!newLabel.trim()) return;
+        const lbl = newLabel.trim();
+        if (!drinkForm.labels.includes(lbl)) {
+            setDrinkForm({...drinkForm, labels: [...drinkForm.labels, lbl]});
+            if (!labelColors[lbl]) setLabelColors({...labelColors, [lbl]: getRandomColor()});
+        }
+        setNewLabel("");
+    };
+    const removeLabel = (lbl) => setDrinkForm({...drinkForm, labels: drinkForm.labels.filter(l => l !== lbl)});
+
+    // HTML5 Drag and Drop logic
+    const [draggedStepIdx, setDraggedStepIdx] = useState(null);
+    const onDragStart = (e, index) => { setDraggedStepIdx(index); e.dataTransfer.effectAllowed = "move"; };
+    const onDragOver = (e, index) => {
+        e.preventDefault();
+        if (draggedStepIdx === null || draggedStepIdx === index) return;
+        const newSteps = [...drinkForm.preparationSteps];
+        const draggedItem = newSteps[draggedStepIdx];
+        newSteps.splice(draggedStepIdx, 1);
+        newSteps.splice(index, 0, draggedItem);
+        setDraggedStepIdx(index);
+        setDrinkForm({...drinkForm, preparationSteps: newSteps});
+    };
+    const onDragEnd = () => setDraggedStepIdx(null);
+
+    const selectedGlass = type === 'drinks' ? glasses.find(g => g.id === drinkForm.glassId) : null;
+    const totalDrinkMl = type === 'drinks'
+        ? (drinkForm.ingredients || []).reduce((sum, ingReq) => {
+            const ing = ingredients.find(i => i.id === ingReq.ingredientId);
+            if (!ing || ing.unitType === 'fest') return sum;
+            return sum + calculateAmountInMl(ingReq.amount, ingReq.unit);
+        }, 0)
+        : 0;
+    const glassCapacityMl = selectedGlass ? calculateAmountInMl(selectedGlass.capacity, defaultUnit) : 0;
+    const isOverGlassCapacity = Boolean(selectedGlass && glassCapacityMl > 0 && totalDrinkMl > glassCapacityMl);
+
+    return (
+        <div className="max-w-5xl mx-auto">
+            <div className="flex justify-between items-center mb-4">
+                <h1 className="text-2xl font-bold capitalize">{t(type)}</h1>
+                <div className="flex gap-2">
+                    <Button onClick={() => { setEditingCat(null); setCatForm({ name: '', icon: '' }); setCatError(''); setCatModalOpen(true); }} variant="ghost" icon={Folder}>{t('add')}</Button>
+                    <Button onClick={() => openItemModal()} icon={Plus}>{t('add')}</Button>
+                </div>
+            </div>
+
+            {/* Replaced breadcrumbs to use specialized Section Title & Icons */}
+            <div className="flex items-center gap-2 mb-6 text-sm opacity-80 overflow-x-auto pb-2 select-none">
+                <button onClick={() => setCurrentFolderId(null)} className="hover:underline flex items-center gap-1 font-semibold text-blue-500">
+                    {type === 'ingredients' ? <ListChecks size={14}/> : <Wine size={14}/>} {t(type)}
+                </button>
+                {breadcrumbs.map(b => (
+                    <React.Fragment key={b.id}>
+                        <ChevronRight size={14} />
+                        <button onClick={() => setCurrentFolderId(b.id)} className="hover:underline flex items-center gap-1">
+                            {b.icon && getIconComponent(b.icon, {size: 14})} {b.name}
+                        </button>
+                    </React.Fragment>
+                ))}
+            </div>
+
+            {/* Categories Panel Grid */}
+            {currentCats.length > 0 && (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                    {currentCats.map(c => (
+                        <div key={c.id} className="relative group p-4 rounded-xl border border-gray-200 dark:border-gray-750 hover:border-blue-500 cursor-pointer flex flex-col items-center gap-2 transition-all shadow-sm" onClick={() => setCurrentFolderId(c.id)}>
+                            {c.icon ? getIconComponent(c.icon, {size: 32, className: "opacity-80 text-blue-500"}) : <Folder size={32} className="opacity-80 text-blue-500"/>}
+                            <span className="font-semibold text-center break-words w-full text-sm">{c.name}</span>
+                            <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 flex gap-1 transition-all" onClick={e => e.stopPropagation()}>
+                                <button onClick={() => { setEditingCat(c); setCatForm({name: c.name, icon: c.icon}); setCatError(''); setCatModalOpen(true); }} className="p-1 hover:bg-black/5 dark:hover:bg-white/5 rounded"><Edit size={14} className="text-blue-500"/></button>
+                                <button onClick={() => deleteCategory(c.id)} className="p-1 hover:bg-black/5 dark:hover:bg-white/5 rounded text-red-500"><Trash2 size={14}/></button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {/* Items rendering */}
+            <div>
+                {currentItems.length === 0 && currentCats.length === 0 && <p className="opacity-50 text-center py-8">{t('empty')}</p>}
+                {type === 'drinks' ? (
+                    currentItems.map(drink => (
+                        <DrinkCard
+                            key={drink.id}
+                            drink={drink}
+                            onEdit={() => openItemModal(drink)}
+                            onDelete={() => deleteItem(drink.id)}
+                        />
+                    ))
+                ) : (
+                    currentItems.map(item => {
+                        const parentCat = cats.find(c => c.id === item.categoryId);
+                        const fallbackIcon = parentCat ? parentCat.icon : '';
+                        return (
+                            <ListItem
+                                key={item.id}
+                                title={item.name}
+                                subtitle={item.unitType === 'fest' ? t('') : `${item.abv ?? 0}% ABV`}
+                                image={item.image} icon={fallbackIcon}
+                                onEdit={() => openItemModal(item)}
+                                onDelete={() => deleteItem(item.id)}
+                            />
+                        );
+                    })
+                )}
+            </div>
+
+            {/* Category Edit/Create Modal (Highlighted Selected Icons) */}
+            {catModalOpen && (
+                <Modal title={editingCat ? t('edit') : t('add')} onClose={() => { setCatError(''); setCatModalOpen(false); }}>
+                    <Input label={`${t('name')} *`} value={catForm.name} onChange={v => { setCatForm({...catForm, name: v}); if (catError) setCatError(''); }} />
+                    {catError && <p className="text-red-500 text-xs -mt-2 mb-4 font-medium">{catError}</p>}
+                    <div className="mb-4">
+                        <label className="block text-sm mb-1 opacity-80">{t('icon')}</label>
+                        <div className="flex flex-wrap gap-2">
+                            {ICON_OPTIONS.map(ico => {
+                                const isSelected = catForm.icon === ico;
+                                return (
+                                    <button
+                                        key={ico}
+                                        onClick={() => setCatForm({...catForm, icon: isSelected ? '' : ico})}
+                                        className={`p-2 rounded-lg border transition-all ${isSelected ? 'bg-blue-600 text-white border-blue-600 scale-110 shadow-lg' : 'border-gray-300 dark:border-gray-700 hover:bg-black/5 dark:hover:bg-white/5'}`}
+                                    >
+                                        {getIconComponent(ico, {size: 20})}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                    <div className="flex justify-end gap-2 mt-6">
+                        <Button variant="ghost" onClick={() => setCatModalOpen(false)}>{t('cancel')}</Button>
+                        <Button onClick={saveCategory}>{t('save')}</Button>
+                    </div>
+                </Modal>
+            )}
+
+            {/* Item Modal (Mandatory fields updated & customized dropdowns) */}
+            {itemModalOpen && (
+                <Modal title={editingItem ? t('edit') : t('add')} onClose={() => setItemModalOpen(false)}>
+                    {type === 'ingredients' ? (
+                        <>
+                            <Input label={`${t('name')} *`} value={ingForm.name} onChange={v => setIngForm({...ingForm, name: v})} />
+                            {ingForm.unitType !== 'fest' && (
+                                <Input
+                                    type="number"
+                                    min="0"
+                                    step="0.1"
+                                    label={`${t('abv')} *`}
+                                    value={ingForm.abv ?? 0}
+                                    onChange={v => setIngForm({...ingForm, abv: Math.max(0, parseFloat(v) || 0)})}
+                                />
+                            )}
+
+                            {/* Switch für Maßeinheit (flüssig / fest) */}
+                            <div className="mb-4">
+                                <label className="block text-sm mb-1 opacity-80 font-bold">{t('unitType')} *</label>
+                                <div className="flex items-center gap-3 mt-1">
+                                    <span className={`text-sm font-semibold ${ingForm.unitType !== 'fest' ? 'text-blue-600 dark:text-blue-400' : 'opacity-50'}`}>
+                                        {t('liquid')}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const nextType = ingForm.unitType === 'fest' ? 'flüssig' : 'fest';
+                                            setIngForm({
+                                                ...ingForm,
+                                                unitType: nextType,
+                                                abv: nextType === 'fest' ? null : (ingForm.abv ?? 0)
+                                            });
+                                        }}
+                                        className={`relative shrink-0 h-6 w-11 p-0 rounded-full transition-colors focus:outline-none ${
+                                            ingForm.unitType === 'fest' ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-700'
+                                        }`}
+                                    >
+                                        <span
+                                            className={`absolute top-1 left-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                                                ingForm.unitType === 'fest' ? 'translate-x-5' : 'translate-x-0'
+                                            }`}
+                                        />
+                                    </button>
+                                    <span className={`text-sm font-semibold ${ingForm.unitType === 'fest' ? 'text-blue-600 dark:text-blue-400' : 'opacity-50'}`}>
+                                        {t('solid')}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <Input label={t('description')} value={ingForm.description} onChange={v => setIngForm({...ingForm, description: v})} multiline />
+                            <ImageUploader label={t('image')} value={ingForm.image} onChange={v => setIngForm({...ingForm, image: v})} />
+
+                            <div className="mb-4">
+                                <label className="block text-sm mb-1 opacity-80">{t('category')}</label>
+                                <select value={ingForm.categoryId || ''} onChange={e => setIngForm({...ingForm, categoryId: e.target.value || null})} className="w-full p-2 rounded border border-gray-300 dark:border-gray-700">
+                                    <option value="">{t('root')}</option>
+                                    {cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                </select>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="space-y-6">
+                            <Input label={`${t('name')} *`} value={drinkForm.name} onChange={v => setDrinkForm({...drinkForm, name: v})} />
+                            <Input label={t('description')} value={drinkForm.description} onChange={v => setDrinkForm({...drinkForm, description: v})} multiline />
+                            <ImageUploader label={t('image')} value={drinkForm.image} onChange={v => setDrinkForm({...drinkForm, image: v})} />
+
+                            <div className="mb-4">
+                                <label className="block text-sm mb-1 opacity-80">{t('category')}</label>
+                                <select value={drinkForm.categoryId || ''} onChange={e => setDrinkForm({...drinkForm, categoryId: e.target.value || null})} className="w-full p-2 rounded border border-gray-300 dark:border-gray-700">
+                                    <option value="">{t('root')}</option>
+                                    {cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                </select>
+                            </div>
+
+                            <div className="mb-4">
+                                <label className="block text-sm mb-1 opacity-80">{t('glass')}</label>
+                                <select value={drinkForm.glassId || ''} onChange={e => setDrinkForm({...drinkForm, glassId: e.target.value})} className="w-full p-2 rounded border border-gray-300 dark:border-gray-700">
+                                    <option value="">-- {t('glass')} --</option>
+                                    {glasses.map(g => <option key={g.id} value={g.id}>{g.name} ({formatCapacity(g.capacity, defaultUnit)})</option>)}
+                                </select>
+                            </div>
+
+                            {/* Labels section */}
+                            <div>
+                                <label className="block text-sm mb-1 opacity-80 font-bold">{t('labels')}</label>
+                                <div className="flex flex-wrap gap-2 mb-2">
+                                    {drinkForm.labels.map(lbl => (
+                                        <span key={lbl} style={{backgroundColor: labelColors[lbl] || '#aaa'}} className="px-2.5 py-1 rounded-full text-xs text-white font-semibold flex items-center gap-1 shadow-sm select-none">
+                        {lbl} <X size={12} className="cursor-pointer bg-black/20 hover:bg-black/40 rounded-full" onClick={() => removeLabel(lbl)}/>
+                      </span>
+                                    ))}
+                                </div>
+                                <form onSubmit={addLabel} className="flex gap-2">
+                                    <input list="label-suggestions" value={newLabel} onChange={e => setNewLabel(e.target.value)} placeholder={t('addLabel')} className="flex-1 p-2 rounded border bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-gray-300 dark:border-gray-700 focus:outline-none"/>
+                                    <datalist id="label-suggestions">
+                                        {Object.keys(labelColors).map(l => <option key={l} value={l} />)}
+                                    </datalist>
+                                    <Button onClick={addLabel}>{t('add')}</Button>
+                                </form>
+                            </div>
+
+                            {/* Ingredients list */}
+                            <div>
+                                <label className="block text-sm mb-1 opacity-80 font-bold">{t('ingredients')}</label>
+                                {drinkForm.ingredients.map((ingReq, idx) => {
+                                    const selectedIng = ingredients.find(i => i.id === ingReq.ingredientId);
+                                    const isFest = selectedIng?.unitType === 'fest';
+                                    const currentUnit = isFest ? 'Stück' : defaultUnit;
+
+                                    return (
+                                        <div key={idx} className="flex gap-2 mb-2 items-center">
+                                            <select
+                                                value={ingReq.ingredientId}
+                                                onChange={e => {
+                                                    const newIngs = [...drinkForm.ingredients];
+                                                    const newSelected = ingredients.find(i => i.id === e.target.value);
+                                                    const newIsFest = newSelected?.unitType === 'fest';
+                                                    newIngs[idx] = {
+                                                        ...newIngs[idx],
+                                                        ingredientId: e.target.value,
+                                                        amount: newIsFest ? '0' : 0,
+                                                        unit: newIsFest ? 'Stück' : defaultUnit
+                                                    };
+                                                    setDrinkForm({...drinkForm, ingredients: newIngs});
+                                                }}
+                                                className="flex-1 p-2 rounded border border-gray-300 dark:border-gray-700"
+                                            >
+                                                <option value="">-- Zutat --</option>
+                                                {[...ingredients].sort((a,b)=>a.name.localeCompare(b.name)).map(i => (
+                                                    <option key={i.id} value={i.id}>{i.name}</option>
+                                                ))}
+                                            </select>
+
+                                            {isFest ? (
+                                                <input
+                                                    type="text"
+                                                    list="fraction-suggestions"
+                                                    placeholder="z.B. 1/2"
+                                                    value={ingReq.amount}
+                                                    onChange={e => {
+                                                        const val = e.target.value;
+                                                        // Erlaubt Zwischenzustände beim Tippen (z.B. "1/") sowie gültige Brüche >= 0
+                                                        if (val === '' || /^\d*(\/\d*)?$/.test(val)) {
+                                                            const newIngs = [...drinkForm.ingredients];
+                                                            newIngs[idx] = { ...newIngs[idx], amount: val, unit: 'Stück' };
+                                                            setDrinkForm({...drinkForm, ingredients: newIngs});
+                                                        }
+                                                    }}
+                                                    onBlur={e => {
+                                                        if (!isValidFraction(e.target.value)) {
+                                                            const newIngs = [...drinkForm.ingredients];
+                                                            newIngs[idx] = { ...newIngs[idx], amount: '0', unit: 'Stück' };
+                                                            setDrinkForm({...drinkForm, ingredients: newIngs});
+                                                        }
+                                                    }}
+                                                    className="w-24 p-2 rounded border bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-gray-300 dark:border-gray-700"
+                                                />
+                                            ) : (
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    step={defaultUnit === 'oz' ? '0.1' : '1'}
+                                                    placeholder="0"
+                                                    value={ingReq.amount}
+                                                    onChange={e => {
+                                                        const raw = e.target.value;
+                                                        const parsedVal = raw === ''
+                                                            ? ''
+                                                            : (defaultUnit === 'oz'
+                                                                ? Math.round(Math.max(0, parseFloat(raw) || 0) * 10) / 10
+                                                                : Math.max(0, Math.floor(Number(raw) || 0)));
+                                                        const newIngs = [...drinkForm.ingredients];
+                                                        newIngs[idx] = { ...newIngs[idx], amount: parsedVal, unit: defaultUnit };
+                                                        setDrinkForm({...drinkForm, ingredients: newIngs});
+                                                    }}
+                                                    className="w-24 p-2 rounded border bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-gray-300 dark:border-gray-700"
+                                                />
+                                            )}
+
+                                            <span className="w-16 text-center text-sm font-semibold p-2 rounded border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800/70 select-none">
+                                                {currentUnit}
+                                            </span>
+
+                                            <button
+                                                onClick={() => {
+                                                    const newIngs = [...drinkForm.ingredients];
+                                                    newIngs.splice(idx, 1);
+                                                    setDrinkForm({...drinkForm, ingredients: newIngs});
+                                                }}
+                                                className="text-red-500 p-2 hover:bg-black/5 rounded"
+                                            >
+                                                <Trash2 size={18}/>
+                                            </button>
+                                        </div>
+                                    );
+                                })}
+                                <datalist id="fraction-suggestions">
+                                    <option value="0" />
+                                    <option value="1/4" />
+                                    <option value="1/3" />
+                                    <option value="1/2" />
+                                    <option value="2/3" />
+                                    <option value="3/4" />
+                                    <option value="1" />
+                                </datalist>
+                                <Button
+                                    variant="ghost"
+                                    onClick={() => setDrinkForm({
+                                        ...drinkForm,
+                                        ingredients: [...drinkForm.ingredients, { ingredientId: '', amount: 0, unit: defaultUnit }]
+                                    })}
+                                    icon={Plus}
+                                >
+                                    {t('add')}
+                                </Button>
+                            </div>
+
+                            {/* Predefined Preparation Steps */}
+                            <div>
+                                <label className="block text-sm mb-1 opacity-80 font-bold">{t('steps')} *</label>
+                                <div className="space-y-2 mb-4">
+                                    {drinkForm.preparationSteps?.map((step, idx) => {
+                                        const selectedReq = drinkForm.ingredients.find(r => r.ingredientId === step.config?.ingredientId);
+                                        const selectedIng = ingredients.find(i => i.id === selectedReq?.ingredientId);
+                                        const stepUnit = selectedIng?.unitType === 'fest' ? 'Stück' : (selectedReq?.unit || defaultUnit);
+                                        return (
+                                            <div
+                                                key={step.id || idx}
+                                                draggable
+                                                onDragStart={(e) => onDragStart(e, idx)}
+                                                onDragOver={(e) => onDragOver(e, idx)}
+                                                onDragEnd={onDragEnd}
+                                                className={`p-3 border rounded-lg flex flex-col gap-2 cursor-move bg-gray-50 dark:bg-gray-800/70 border-gray-300 dark:border-gray-700 ${draggedStepIdx === idx ? 'opacity-50 border-blue-500' : ''}`}
+                                            >
+                                                <div className="flex justify-between items-center select-none">
+                                                    <span className="font-bold text-xs tracking-wide bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 px-2 py-0.5 rounded">
+                                                        {step.type}
+                                                    </span>
+                                                    <button
+                                                        onClick={() => {
+                                                            const newSteps = [...drinkForm.preparationSteps];
+                                                            newSteps.splice(idx, 1);
+                                                            setDrinkForm({...drinkForm, preparationSteps: newSteps});
+                                                        }}
+                                                        className="text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 p-1 rounded"
+                                                    >
+                                                        <Trash2 size={16}/>
+                                                    </button>
+                                                </div>
+
+                                                <div className="flex items-center gap-2 mt-1">
+                                                    <select
+                                                        value={step.config?.ingredientId || ''}
+                                                        onChange={e => {
+                                                            const newSteps = [...drinkForm.preparationSteps];
+                                                            newSteps[idx].config = { ingredientId: e.target.value };
+                                                            setDrinkForm({...drinkForm, preparationSteps: newSteps});
+                                                        }}
+                                                        className="flex-1 p-1.5 rounded border border-gray-300 dark:border-gray-700 text-xs"
+                                                    >
+                                                        <option value="">-- Zutat auswählen --</option>
+                                                        {drinkForm.ingredients.map(ingReq => {
+                                                            const ing = ingredients.find(i => i.id === ingReq.ingredientId);
+                                                            return ing ? (
+                                                                <option key={ing.id} value={ing.id}>{ing.name}</option>
+                                                            ) : null;
+                                                        })}
+                                                    </select>
+                                                    {selectedReq && (
+                                                        <span className="text-xs opacity-70 whitespace-nowrap">
+                                                            ({selectedReq.amount} {stepUnit})
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+
+                                <div className="flex gap-2">
+                                    <select id="newStepPredefinedSelect" className="flex-1 p-2 rounded border border-gray-300 dark:border-gray-700">
+                                        <option value="">-- Schritt hinzufügen --</option>
+                                        <option value="SHAKE">SHAKE</option>
+                                        <option value="STIR">STIR</option>
+                                        <option value="POUR">POUR</option>
+                                        <option value="GARNISH">GARNISH</option>
+                                    </select>
+                                    <Button
+                                        variant="ghost"
+                                        onClick={() => {
+                                            const select = document.getElementById('newStepPredefinedSelect');
+                                            if (select.value) {
+                                                setDrinkForm({
+                                                    ...drinkForm,
+                                                    preparationSteps: [
+                                                        ...(drinkForm.preparationSteps || []),
+                                                        { id: generateId(), type: select.value, config: { ingredientId: '' } }
+                                                    ]
+                                                });
+                                                select.value = "";
+                                            }
+                                        }}
+                                    >
+                                        {t('add')}
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="flex justify-end gap-2 mt-6 items-center">
+                        <Button variant="ghost" onClick={() => setItemModalOpen(false)}>{t('cancel')}</Button>
+                        <div
+                            className="relative group"
+                            title={isOverGlassCapacity ? `Warnung: Die Kapazität des Glases (${formatCapacity(selectedGlass.capacity, defaultUnit)}) wird überschritten.` : undefined}
+                        >
+                            <Button
+                                onClick={saveItem}
+                                className={isOverGlassCapacity ? 'ring-2 ring-amber-500' : ''}
+                            >
+                                {isOverGlassCapacity && <AlertTriangle size={16} className="text-amber-200" />}
+                                {t('save')}
+                            </Button>
+                            {isOverGlassCapacity && (
+                                <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute bottom-full right-0 mb-2 w-64 p-2 rounded-lg bg-amber-600 text-white text-xs shadow-lg z-20">
+                                    Warnung: Die Gesamtmenge überschreitet die Kapazität des Glases ({formatCapacity(selectedGlass.capacity, defaultUnit)}).
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </Modal>
+            )}
+        </div>
+    );
+};
+
+const BarsView = () => {
+    const { t, bars, setBars, navigate, setCustomConfirm } = useContext(AppContext);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [editingBar, setEditingBar] = useState(null);
+    const [form, setForm] = useState({ name: '', icon: 'Wine' });
+
+    const openModal = (bar = null) => {
+        setEditingBar(bar);
+        setForm(bar ? { name: bar.name, icon: bar.icon || 'Wine' } : { name: '', icon: 'Wine' });
+        setIsModalOpen(true);
+    };
+
+    const handleSave = () => {
+        if (!form.name) return;
+        if (editingBar) {
+            setBars(bars.map(b => b.id === editingBar.id ? { ...b, name: form.name, icon: form.icon } : b));
+        } else {
+            setBars([...bars, { ...form, id: generateId(), ingredientIds: [], equipmentIds: [], drinkIds: [], glassIds: [] }]);
+        }
+        setIsModalOpen(false);
+        setForm({ name: '', icon: 'Wine' });
+    };
+
+    const handleDelete = (barId) => {
+        setCustomConfirm({
+            open: true,
+            title: t('confirmDelete'),
+            message: "Diese Bar und all ihre spezifischen Inventardaten werden gelöscht.",
+            onConfirm: () => {
+                setBars(bars.filter(b => b.id !== barId));
+            }
+        });
+    };
+
+    return (
+        <div className="max-w-4xl mx-auto">
+            <div className="flex justify-between items-center mb-6">
+                <h1 className="text-2xl font-bold">{t('bars')}</h1>
+                <Button onClick={() => openModal()} icon={Plus}>{t('add')}</Button>
+            </div>
+
+            {bars.length === 0 && <p className="opacity-50 text-center py-8">{t('empty')}</p>}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {bars.map(bar => (
+                    <div key={bar.id} onClick={() => navigate('barDetail', { id: bar.id })} className="p-6 rounded-xl border border-gray-200 dark:border-gray-750 hover:border-blue-500 cursor-pointer flex flex-col gap-4 shadow-sm transition-all group relative">
+                        <div className="flex items-center gap-2">
+                            {getIconComponent(bar.icon || 'Wine', { size: 32, className: "text-blue-500" })}
+                            <h3 className="text-xl font-bold">{bar.name}</h3>
+                        </div>
+                        <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 flex gap-2 transition-opacity" onClick={e => e.stopPropagation()}>
+                            <button onClick={() => openModal(bar)} className="p-1.5 hover:bg-black/5 dark:hover:bg-white/5 rounded text-blue-500"><Edit size={16}/></button>
+                            <button onClick={() => handleDelete(bar.id)} className="p-1.5 hover:bg-black/5 dark:hover:bg-white/5 rounded text-red-500"><Trash2 size={16}/></button>
+                        </div>
+                    </div>
+                ))}
+            </div>
+
+            {isModalOpen && (
+                <Modal title={editingBar ? t('edit') : t('add')} onClose={() => setIsModalOpen(false)}>
+                    <Input label={`${t('name')} *`} value={form.name} onChange={v => setForm({...form, name: v})} />
+                    <div className="mb-4">
+                        <label className="block text-sm mb-1 opacity-80">{t('icon')}</label>
+                        <div className="flex flex-wrap gap-2">
+                            {ICON_OPTIONS.map(ico => {
+                                const isSelected = form.icon === ico;
+                                return (
+                                    <button
+                                        key={ico}
+                                        onClick={() => setForm({...form, icon: isSelected ? '' : ico})}
+                                        className={`p-2 rounded-lg border transition-all ${isSelected ? 'bg-blue-600 text-white border-blue-600 scale-110 shadow-lg' : 'border-gray-300 dark:border-gray-700 hover:bg-black/5 dark:hover:bg-white/5'}`}
+                                    >
+                                        {getIconComponent(ico, {size: 20})}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                    <div className="flex justify-end gap-2 mt-6">
+                        <Button variant="ghost" onClick={() => setIsModalOpen(false)}>{t('cancel')}</Button>
+                        <Button onClick={handleSave}>{t('save')}</Button>
+                    </div>
+                </Modal>
+            )}
+        </div>
+    );
+};
+
+const BarDetailView = ({ barId }) => {
+    const { t, bars, setBars, ingredients, equipment, glasses, drinks, theme, defaultUnit, labelColors } = useContext(AppContext);
+    const bar = bars.find(b => b.id === barId);
+    const isDark = theme === 'dark';
+
+    const [activeTab, setActiveTab] = useState('inventory');
+    const [exportModalOpen, setExportModalOpen] = useState(false);
+    const [exportType, setExportType] = useState('drinks');
+    const [pdfOrientation, setPdfOrientation] = useState('portrait'); // 'portrait' | 'landscape'
+    const [exportOptions, setExportOptions] = useState({
+        menuType: 'bar',
+        showDescription: false, showImage: false, showAbv: false, showLabels: false, showIngredients: false, showAmount: false, sortByCategory: false
+    });
+
+    const [invModal, setInvModal] = useState({ open: false, type: 'ingredients' }); // ingredients, equipment, glasses
+    const [searchQ, setSearchQ] = useState("");
+
+    if (!bar) return <p className="text-center py-8">Bar not found.</p>;
+
+    // Updated to include "glasses" selection
+    const toggleInventory = (type, id) => {
+        let key = 'ingredientIds';
+        if (type === 'equipment') key = 'equipmentIds';
+        if (type === 'glasses') key = 'glassIds';
+
+        const list = bar[key] || [];
+        const newList = list.includes(id) ? list.filter(i => i !== id) : [...list, id];
+        setBars(bars.map(b => b.id === barId ? { ...b, [key]: newList } : b));
+    };
+
+    const toggleDrink = (id) => {
+        const list = bar.drinkIds || [];
+        const newList = list.includes(id) ? list.filter(i => i !== id) : [...list, id];
+        setBars(bars.map(b => b.id === barId ? { ...b, drinkIds: newList } : b));
+    };
+
+    // Predefined checking algorithms (glasses do NOT influence capability check)
+    const checkMissing = (drink) => {
+        const barIngs = bar.ingredientIds || [];
+        const barEq = bar.equipmentIds || [];
+
+        const missingIng = drink.ingredients.filter(ingReq => !barIngs.includes(ingReq.ingredientId)).map(r => ingredients.find(i=>i.id === r.ingredientId)?.name || 'Unbekannt');
+
+        // Auto inspect equipment requirements from drinks configured steps
+        // Since custom preps were replaced, if drink defines steps, we check if some equipment is linked
+        // In our simplified layout we check if needed tools are available if direct tools exist, currently mapped to eq checks
+        return { missingIng, missingEq: [], canMake: missingIng.length === 0 };
+    };
+
+    const handleExport = () => {
+        window.print();
+    };
+
+    return (
+        <div className="max-w-5xl mx-auto h-full flex flex-col">
+            <div className="flex justify-between items-center mb-6">
+                <h1 className="text-3xl font-extrabold tracking-tight">{bar.name}</h1>
+                <Button onClick={() => setExportModalOpen(true)} icon={Download}>{t('export')}</Button>
+            </div>
+
+            {/* Modern Centered Tab optik navigation */}
+            <div className="flex justify-center mb-6">
+                <div className="inline-flex rounded-lg p-1 bg-gray-100 dark:bg-gray-800 w-full max-w-md shadow-inner select-none">
+                    <button
+                        className={`flex-1 py-2 px-4 rounded-md text-center font-bold text-sm transition-all ${activeTab === 'inventory' ? 'bg-white dark:bg-gray-700 text-blue-600 dark:text-blue-400 shadow' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'}`}
+                        onClick={() => setActiveTab('inventory')}
+                    >
+                        {t('barInventory')}
+                    </button>
+                    <button
+                        className={`flex-1 py-2 px-4 rounded-md text-center font-bold text-sm transition-all ${activeTab === 'drinks' ? 'bg-white dark:bg-gray-700 text-blue-600 dark:text-blue-400 shadow' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'}`}
+                        onClick={() => setActiveTab('drinks')}
+                    >
+                        {t('drinks')}
+                    </button>
+                </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto pb-10">
+                {activeTab === 'inventory' && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        {/* Zutaten Panel */}
+                        <div className={`p-4 rounded-xl border ${isDark ? 'border-gray-800 bg-gray-900/60' : 'border-gray-200 bg-white shadow-sm'}`}>
+                            <div className="flex justify-between items-center mb-4">
+                                <h2 className="text-lg font-bold flex items-center gap-2 text-blue-500"><ListChecks size={18}/> {t('ingredients')}</h2>
+                                <Button variant="ghost" onClick={() => { setInvModal({open: true, type: 'ingredients'}); setSearchQ(''); }} className="p-1 rounded-full"><Plus size={16}/></Button>
+                            </div>
+                            <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                                {(bar.ingredientIds || []).map(id => {
+                                    const ing = ingredients.find(i => i.id === id);
+                                    if(!ing) return null;
+                                    return <div key={id} className="p-2 bg-black/5 dark:bg-white/5 border border-transparent dark:border-gray-800 rounded-lg flex justify-between items-center text-sm font-semibold">{ing.name} <button onClick={()=>toggleInventory('ingredients', id)} className="text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 p-1 rounded"><Trash2 size={14}/></button></div>
+                                })}
+                            </div>
+                        </div>
+
+                        {/* Ausrüstung Panel */}
+                        <div className={`p-4 rounded-xl border ${isDark ? 'border-gray-800 bg-gray-900/60' : 'border-gray-200 bg-white shadow-sm'}`}>
+                            <div className="flex justify-between items-center mb-4">
+                                <h2 className="text-lg font-bold flex items-center gap-2 text-blue-500"><Wrench size={18}/> {t('equipment')}</h2>
+                                <Button variant="ghost" onClick={() => { setInvModal({open: true, type: 'equipment'}); setSearchQ(''); }} className="p-1 rounded-full"><Plus size={16}/></Button>
+                            </div>
+                            <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                                {(bar.equipmentIds || []).map(id => {
+                                    const eq = equipment.find(i => i.id === id);
+                                    if(!eq) return null;
+                                    return <div key={id} className="p-2 bg-black/5 dark:bg-white/5 border border-transparent dark:border-gray-800 rounded-lg flex justify-between items-center text-sm font-semibold">{eq.name} <button onClick={()=>toggleInventory('equipment', id)} className="text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 p-1 rounded"><Trash2 size={14}/></button></div>
+                                })}
+                            </div>
+                        </div>
+
+                        {/* Gläser Panel (Added to Bar Sektion) */}
+                        <div className={`p-4 rounded-xl border ${isDark ? 'border-gray-800 bg-gray-900/60' : 'border-gray-200 bg-white shadow-sm'}`}>
+                            <div className="flex justify-between items-center mb-4">
+                                <h2 className="text-lg font-bold flex items-center gap-2 text-blue-500"><GlassWater size={18}/> {t('glasses')}</h2>
+                                <Button variant="ghost" onClick={() => { setInvModal({open: true, type: 'glasses'}); setSearchQ(''); }} className="p-1 rounded-full"><Plus size={16}/></Button>
+                            </div>
+                            <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                                {(bar.glassIds || []).map(id => {
+                                    const gl = glasses.find(g => g.id === id);
+                                    if(!gl) return null;
+                                    return <div key={id} className="p-2 bg-black/5 dark:bg-white/5 border border-transparent dark:border-gray-800 rounded-lg flex justify-between items-center text-sm font-semibold">{gl.name} <button onClick={()=>toggleInventory('glasses', id)} className="text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 p-1 rounded"><Trash2 size={14}/></button></div>
+                                })}
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {activeTab === 'drinks' && (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div>
+                            <h2 className="text-xl font-bold mb-4">{t('barDrinks')}</h2>
+                            {(bar.drinkIds || []).length === 0 && <p className="opacity-50 text-center py-8">{t('empty')}</p>}
+                            {(bar.drinkIds || []).map(id => {
+                                const d = drinks.find(dr => dr.id === id);
+                                if(!d) return null;
+                                const { canMake, missingIng } = checkMissing(d);
+                                return (
+                                    <DrinkCard
+                                        key={id}
+                                        drink={d}
+                                        hasWarning={!canMake}
+                                        warningTooltip={`${t('missingIngredients')}: ${missingIng.join(', ')}`}
+                                        onEdit={null}
+                                        onDelete={null}
+                                        rightElement={
+                                            <Button variant="ghost" onClick={() => toggleDrink(id)} icon={Trash2} className="text-red-500 p-1"></Button>
+                                        }
+                                    />
+                                );
+                            })}
+                        </div>
+                        <div>
+                            <h2 className="text-xl font-bold mb-4">{t('availableDrinks')}</h2>
+                            <Input placeholder={t('search')} value={searchQ} onChange={setSearchQ} />
+                            <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
+                                {drinks.filter(d => !(bar.drinkIds || []).includes(d.id) && d.name.toLowerCase().includes(searchQ.toLowerCase())).map(d => {
+                                    const { canMake, missingIng } = checkMissing(d);
+                                    return (
+                                        <DrinkCard
+                                            key={d.id}
+                                            drink={d}
+                                            hasWarning={!canMake}
+                                            warningTooltip={`${t('missingIngredients')}: ${missingIng.join(', ')}`}
+                                            onEdit={null}
+                                            onDelete={null}
+                                            rightElement={
+                                                <Button variant="ghost" onClick={() => toggleDrink(d.id)} icon={Plus} className="p-1"></Button>
+                                            }
+                                        />
+                                    )
+                                })}
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* Inventory Add Modal (FILTERED: Only show items not currently in the bar) */}
+            {invModal.open && (
+                <Modal title={`${t('add')} - ${t(invModal.type)}`} onClose={() => setInvModal({open: false, type: 'ingredients'})}>
+                    <Input placeholder={t('search')} value={searchQ} onChange={setSearchQ} />
+                    <div className="max-h-[60vh] overflow-y-auto space-y-1 mt-4">
+                        {(() => {
+                            const listSource = invModal.type === 'ingredients' ? ingredients : invModal.type === 'equipment' ? equipment : glasses;
+                            const existingIds = bar[invModal.type === 'ingredients' ? 'ingredientIds' : invModal.type === 'equipment' ? 'equipmentIds' : 'glassIds'] || [];
+
+                            // Filtered items (showing only non-belonging items)
+                            return listSource
+                                .filter(item => !existingIds.includes(item.id))
+                                .filter(i => i.name.toLowerCase().includes(searchQ.toLowerCase()))
+                                .sort((a,b)=>a.name.localeCompare(b.name))
+                                .map(item => (
+                                    <div key={item.id} className="flex justify-between p-3 hover:bg-black/5 dark:hover:bg-white/5 rounded-lg cursor-pointer transition-all border border-transparent hover:border-blue-500/10 items-center font-semibold" onClick={() => toggleInventory(invModal.type, item.id)}>
+                                        <span>{item.name}</span>
+                                        <Plus size={16} className="text-blue-500" />
+                                    </div>
+                                ));
+                        })()}
+                    </div>
+                </Modal>
+            )}
+
+            {/* Export Dialog Options */}
+            {exportModalOpen && (
+                <Modal title={t('exportOptions')} onClose={() => setExportModalOpen(false)}>
+                    <div className="space-y-4">
+                        <div>
+                            <label className="block text-sm mb-1 opacity-80 font-bold">{t('exportType')}</label>
+                            <select value={exportType} onChange={e=>setExportType(e.target.value)} className="w-full p-2 rounded border border-gray-300 dark:border-gray-700">
+                                <option value="drinks">{t('drinks')}</option>
+                                <option value="ingredients">{t('ingredients')}</option>
+                                <option value="equipment">{t('equipment')}</option>
+                                <option value="glasses">{t('glasses')}</option>
+                            </select>
+                        </div>
+
+                        {/* Tab selector for orientation */}
+                        <div className="mb-4">
+                            <label className="block text-sm mb-1 opacity-80 font-bold">{t('orientation')}</label>
+                            <div className="flex rounded-lg p-0.5 bg-gray-100 dark:bg-gray-800">
+                                <button
+                                    onClick={() => setPdfOrientation('portrait')}
+                                    className={`flex-1 py-1.5 text-xs font-semibold rounded ${pdfOrientation === 'portrait' ? 'bg-white dark:bg-gray-700 shadow text-blue-600 dark:text-blue-400' : 'opacity-65'}`}
+                                >
+                                    {t('portrait')}
+                                </button>
+                                <button
+                                    onClick={() => setPdfOrientation('landscape')}
+                                    className={`flex-1 py-1.5 text-xs font-semibold rounded ${pdfOrientation === 'landscape' ? 'bg-white dark:bg-gray-700 shadow text-blue-600 dark:text-blue-400' : 'opacity-65'}`}
+                                >
+                                    {t('landscape')}
+                                </button>
+                            </div>
+                        </div>
+
+                        {exportType === 'drinks' && (
+                            <div className="p-4 border rounded-xl border-gray-300 dark:border-gray-700 space-y-4">
+
+                                {/* Replaced single-choice with Tab-Optik Selection */}
+                                <div className="flex rounded-lg p-0.5 bg-gray-100 dark:bg-gray-800">
+                                    <button
+                                        onClick={()=>setExportOptions({...exportOptions, menuType: 'bar'})}
+                                        className={`flex-1 py-1.5 text-xs font-semibold rounded ${exportOptions.menuType === 'bar' ? 'bg-white dark:bg-gray-700 shadow text-blue-600 dark:text-blue-400' : 'opacity-65'}`}
+                                    >
+                                        {t('barMenu')}
+                                    </button>
+                                    <button
+                                        onClick={()=>setExportOptions({...exportOptions, menuType: 'prep'})}
+                                        className={`flex-1 py-1.5 text-xs font-semibold rounded ${exportOptions.menuType === 'prep' ? 'bg-white dark:bg-gray-700 shadow text-blue-600 dark:text-blue-400' : 'opacity-65'}`}
+                                    >
+                                        {t('prepMenu')}
+                                    </button>
+                                </div>
+
+                                <hr className="my-2 border-gray-500/20" />
+
+                                {/* Customized Checked boxes styled matching app colors & themes */}
+                                <div className="grid grid-cols-2 gap-2">
+                                    {[
+                                        { key: 'sortByCategory', label: t('sortByCategory') },
+                                        { key: 'showAbv', label: t('showAbv') },
+                                        { key: 'showLabels', label: t('showLabels') },
+                                        { key: 'showAmount', label: t('showAmount') },
+                                        ...(exportOptions.menuType === 'bar' ? [
+                                            { key: 'showDescription', label: t('showDescription') },
+                                            { key: 'showImage', label: t('showImage') },
+                                            { key: 'showIngredients', label: t('showIngredients') }
+                                        ] : [])
+                                    ].map(opt => (
+                                        <label key={opt.key} className="flex items-center gap-3 cursor-pointer p-2 rounded hover:bg-black/5 dark:hover:bg-white/5 transition-all">
+                                            <input
+                                                type="checkbox"
+                                                checked={exportOptions[opt.key]}
+                                                onChange={e=>setExportOptions({...exportOptions, [opt.key]: e.target.checked})}
+                                                className="sr-only peer"
+                                            />
+                                            <div className="w-5 h-5 border-2 border-gray-400 rounded flex items-center justify-center peer-checked:bg-blue-600 peer-checked:border-blue-600 transition-all shrink-0">
+                                                <Check size={14} className="text-white hidden peer-checked:block" />
+                                            </div>
+                                            <span className="text-xs font-semibold select-none">{opt.label}</span>
+                                        </label>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="pt-4 flex justify-end">
+                            <Button onClick={handleExport} icon={Download}>{t('exportBtn')}</Button>
+                        </div>
+                    </div>
+
+                    {/* Hidden Printable Area Simulator configured for seamless printing without browser metadata */}
+                    <div className="hidden print:block print-area-wrapper">
+                        <div className={`w-full min-h-screen p-8 ${pdfOrientation === 'landscape' ? 'landscape-page' : ''}`}>
+                            {/* Large Header on page 1, subsequent layout mapped via printing engine */}
+                            <div className="text-center mb-10 pb-6 border-b-2 border-blue-500">
+                                <h1 className="text-5xl font-black uppercase tracking-wider text-blue-600">{bar.name}</h1>
+                                <p className="text-sm font-bold tracking-widest opacity-60 mt-2 uppercase">{t(exportType)}</p>
+                            </div>
+
+                            {/* Multi-column layout for Querformat / Landscape */}
+                            <div className={pdfOrientation === 'landscape' ? "grid grid-cols-2 gap-6" : "space-y-6"}>
+
+                                {exportType === 'drinks' && (bar.drinkIds || []).map(did => {
+                                    const d = drinks.find(x => x.id === did);
+                                    if(!d) return null;
+                                    return (
+                                        <div key={d.id} className="pdf-card p-6 rounded-2xl border border-gray-200 bg-white shadow-sm flex flex-col justify-between break-inside-avoid mb-4">
+                                            <div>
+                                                <div className="flex justify-between items-start">
+                                                    <h3 className="text-2xl font-black text-gray-900">{d.name}</h3>
+                                                    {exportOptions.showAbv && <span className="text-sm font-bold text-blue-600">{d.calculatedAbv}% ABV</span>}
+                                                </div>
+
+                                                {exportOptions.showLabels && d.labels && (
+                                                    <div className="flex flex-wrap gap-1 mt-2">
+                                                        {d.labels.map(lbl => (
+                                                            <span key={lbl} style={{ backgroundColor: labelColors[lbl] || '#aaa' }} className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white uppercase tracking-wider">
+                                  {lbl}
+                                </span>
+                                                        ))}
+                                                    </div>
+                                                )}
+
+                                                {exportOptions.showDescription && d.description && (
+                                                    <p className="text-sm text-gray-700 mt-3 italic">{d.description}</p>
+                                                )}
+
+                                                {exportOptions.showImage && d.image && (
+                                                    <img src={d.image} alt="" className="w-full h-40 object-cover rounded-xl mt-4" />
+                                                )}
+
+                                                {exportOptions.showIngredients && d.ingredients && (
+                                                    <div className="mt-4">
+                                                        <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500">{t('ingredients')}</h4>
+                                                        <ul className="mt-1 space-y-1">
+                                                            {d.ingredients.map((ing, i) => (
+                                                                <li key={i} className="text-sm text-gray-800 font-medium">
+                                                                    • {ingredients.find(item => item.id === ing.ingredientId)?.name} {exportOptions.showAmount && `(${ing.amount} ${ing.unit})`}
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            {exportOptions.menuType === 'prep' && d.preparationSteps && (
+                                                <div className="mt-4 pt-4 border-t border-gray-100">
+                                                    <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500">{t('steps')}</h4>
+                                                    <ol className="mt-1 space-y-1">
+                                                        {d.preparationSteps.map((step, sIdx) => {
+                                                            const ingReq = d.ingredients.find(r => r.ingredientId === step.config?.ingredientId);
+                                                            const ing = ingredients.find(item => item.id === step.config?.ingredientId);
+                                                            const stepUnit = ing?.unitType === 'fest' ? 'Stück' : (ingReq?.unit || defaultUnit);
+                                                            const amountText = ingReq ? ` (${ingReq.amount} ${stepUnit})` : '';
+                                                            return (
+                                                                <li key={sIdx} className="text-sm text-gray-800">
+                                                                    {sIdx + 1}. {step.type} {ing ? `${ing.name}${amountText}` : ''}
+                                                                </li>
+                                                            );
+                                                        })}
+                                                    </ol>
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+
+                                {/* Export details for Glasses, Ingredients & Equipment */}
+                                {exportType === 'ingredients' && (bar.ingredientIds || []).map(id => {
+                                    const ing = ingredients.find(i => i.id === id);
+                                    if(!ing) return null;
+                                    return (
+                                        <div key={id} className="pdf-card p-6 rounded-2xl border border-gray-200 bg-white shadow-sm break-inside-avoid mb-4">
+                                            <h3 className="text-xl font-bold text-gray-900">{ing.name}</h3>
+                                            <p className="text-sm font-semibold text-blue-600 mt-1">{ing.unitType === 'fest' ? t('solid') : `${ing.abv ?? 0}% ABV | ${t('liquid')}`}</p>
+                                            {ing.description && <p className="text-sm text-gray-600 mt-2">{ing.description}</p>}
+                                        </div>
+                                    );
+                                })}
+
+                                {exportType === 'equipment' && (bar.equipmentIds || []).map(id => {
+                                    const eq = equipment.find(e => e.id === id);
+                                    if(!eq) return null;
+                                    return (
+                                        <div key={id} className="pdf-card p-6 rounded-2xl border border-gray-200 bg-white shadow-sm break-inside-avoid mb-4">
+                                            <h3 className="text-xl font-bold text-gray-900">{eq.name}</h3>
+                                            {eq.description && <p className="text-sm text-gray-600 mt-2">{eq.description}</p>}
+                                        </div>
+                                    );
+                                })}
+
+                                {exportType === 'glasses' && (bar.glassIds || []).map(id => {
+                                    const gl = glasses.find(g => g.id === id);
+                                    if(!gl) return null;
+                                    return (
+                                        <div key={id} className="pdf-card p-6 rounded-2xl border border-gray-200 bg-white shadow-sm break-inside-avoid mb-4">
+                                            <h3 className="text-xl font-bold text-gray-900">{gl.name}</h3>
+                                            <p className="text-sm font-semibold text-blue-600 mt-1">{formatCapacity(gl.capacity, defaultUnit)}</p>
+                                            {gl.description && <p className="text-sm text-gray-600 mt-2">{gl.description}</p>}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </div>
+                </Modal>
+            )}
+
+            {/* Styled print sheet injection to omit borders & title clutters */}
+            <style>{`
+        @media print {
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            border: 0 !important;
+            background: #ffffff !important;
+            color: #000000 !important;
+          }
+          .pdf-card {
+            border: 1px solid #e5e7eb !important;
+            background: #ffffff !important;
+            page-break-inside: avoid;
+          }
+          header, nav, button, select, input, .lucide {
+            display: none !important;
+          }
+        }
+      `}</style>
+        </div>
+    );
+};

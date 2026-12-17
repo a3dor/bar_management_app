@@ -1,0 +1,84 @@
+# Allgemeines
+- Pflichtfelder in Dialogen sind mit einem * zu markieren
+- es soll eine Einstellung hinzugefügt werden, die für die angezeigte Standardeinheit (und die dann im PDF Export verwendete) zwischen ml und oz wechseln kann
+- aktuell können nur Bilder über WEB-URLs hinzugefügt werden, es sollen auch lokale Bilddateien ausgewählt werden können
+- wenn DropDown-Listen existieren, sollen diese dem Design und Farbschema der App angepasst werden, momentan sind sie nicht lesbar
+
+# Zubereitungssektion
+Die Zubereitungssektion soll entfernt werden. Ersetzt wird sie durch vorgefertigte Zubereitungsschritte, wie später beschrieben.
+
+# Zutatensektion
+- Zutaten sollen ein neues Pflichtfeld bekommen: Maßeinheit, bei dem zwischen "Fest" und "Flüssig" gewählt werden kann
+- bei der Auswahl der Icons für eine Zutatenkategorie soll das aktuell ausgewählte Icon hervorgehoben werden
+- statt "Hauptverzeichnis" soll die Hauptseite in der Navigation "Zutaten" heißen und das Icon der Sektion haben
+
+# Drinks-Sektion
+- bei der Auswahl der Icons für eine Drink-Kategorie soll das aktuell ausgewählte Icon hervorgehoben werden
+- statt "Hauptverzeichnis" soll die Hauptseite in der Navigation "Drinks" heißen und das Icon der Sektion haben
+- in jeder Liste (also auch in den Listen der Bar-Sektion) soll ein Drink wie folgt angezeigt werden:
+  - links-oben der Name, groß und fett
+  - links-unten entweder der automatisch berechnete Alkoholgehalt in % oder "alkoholfrei" (nicht 0% | alkoholfrei)
+  - rechts-oben die Labels des Drinks in ihren Farben
+- folgende vorgefertigte Zubereitungsschritte sollen fortan existieren (mit [...] sind Variablen gekennzeichnet, die pro Drink ausgefüllt werden müssen):
+  - `ADD [Type] [Name] [Amount]`, wobei:
+    - `Type` in {Zutat, Garnish},
+    - `Name` die ausgewählte Zutat (ausschließlich) aus der Liste der Zutaten, die dem Drink hinzugefügt wurden und
+    - `Amount`: bei Zutaten-Maßeinheit fest ein `float`, bei flüssig ein `float` in der eingestellten Flüssigkeitsmaßeinheit (ml/oz)
+  - `SHAKE`
+  - `STRAIN`
+  - `STIR [Time]`, wobei `Time` die Zeit in Sekunden angibt
+
+# Bar-Sektion
+## Allgemein
+- man soll den Namen einer Bar und ihr Icon bearbeiten können, dabei soll das aktuell ausgewählte Icon hervorgehoben werden
+- bei den Dialogen zum Hinzufügen von Zutaten oder Ausrüstung zum Inventar der Bar, sollen nur die der Bar nicht zugehörigen angezeigt werden
+- Gläser sollen, wie Zutaten und Ausrüstung der Bar hinzugefügt und auch als PDF Liste mit allen Details exportiert werden können, sind aber nicht ausschlaggebend für die Markierung eines Drinks als "machbar"
+- die Navigation zwischen den Untersektionen Inventar und Drinks soll zu einer "Tab-Optik" geändert werden, d.h. trotzdem zentriert und gleichgroß
+- das Warndreieck in den Listen der Drinks soll immer gleichfarbig, und zwar rot sein
+## Exportdialog
+- wenn die Drinks exportiert werden, soll statt des klassischen Single-Choice für die Auswahl der Kartenart auch eine Tab-Optik sein
+- die Tick-Boxen für die Detailauswahl sollen dem Design und Farbschema der App angepasst werden
+- es soll einen Switch geben, der Hoch- oder Querformat des exportierten PDFs toggled
+## PDF
+- das exportierte PDF soll dem Design und Farbschema der App folgen
+- es soll keine Ränder haben
+- es soll keine Details enthalten, die für die Karte selbst irrelevant sind (also z.B. "made with tauri" oder "bar book app" in den Titelleisten sollen unter anderem verschwinden)
+- die einzelnen Einträge der Karten sollen mit abgerundeten Containern aufgelistet werden
+- bei Querformat soll die Seite in 2 "Spalten" geteilt werden, die dann von links-oben nach rechts-unten aufgefüllt werden
+- als Titel soll auf der ersten Seite groß, auf allen weiteren Seiten in der Kopfleiste der Name der Bar angezeigt werden
+
+# Rework-01
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+- Gläser:
+  - Kapazität ist bisher ein normaler String. Hier soll nach der aktuellen Einheiten-Einstellung nur eine Zahl und die entsprechende Menge in der aktuellen Einheit stehen. Die Kapazität darf außerdem nur >= 0 sein.
+- Zutaten:
+  - Das Alkoholvolumen kann bisher negativ sein, es darf aber nur >= 0 sein.
+  - Die Maßeinheit der Zutat soll nicht mehr über ein DropDown mit flüssig / fest passieren, sondern über einen klassischen Switch zwischen flüssig und fest.
+  - Wenn man eine Zutat aktuell aus einem Unterverzeichnis des Hauptverzeichnisses in ein anderes Unterverzeichnis verschieben will (egal ob man den Umweg über das Hauptverzeichnis geht oder nicht), funktioniert das nicht. In der Drinks Sektion funktioniert die Funktionalität wie gewollt.
+- Bars:
+  - Die Warnung, dass ein Drink mit den aktuellen Zutaten nicht machbar ist, soll auch gut sichtbar sein (durch rote Umrahmung des Drinks), wenn nicht explizit über den Drink gehovert wird. Außerdem: Das Warndreieck soll erhalten bleiben. Wenn man über es hovert, soll ein Tooltipp auftauchen mit "Fehlende Zutaten: [...]".
+- Drinks:
+  - Es soll zwar möglich sein, die Kapazität des ausgewählten Glases zu überschreiten, dennoch soll eine Warnung als Tooltipp über dem Speichern-Button angezeigt werden, dass die Kapazität des Glases überschritten wird.
+  - Die Maßeinheiten der Zutaten sollen weniger frei gewählt werden können. Wenn die Zutat fest ist, soll immer die Einheit Stück sein. Als Eingabe sollen dann nur gewöhnliche Brüche (also 0, 1/4, 1/3, 1/2, 2/3, 3/4, ...) >= 0 möglich sein. Bei flüssig sollen nur Angaben in der aktuell gewählten Einheit (also ml/oz) möglich sein und auch nur ganze Zahlen >= 0.
+  - Das System der Zubereitungsschritte soll ebenfalls überarbeitet werden: Es soll nur noch die Schritte SHAKE, STIR, POUR, GARNISH geben. Dabei soll dann die betreffende Zutat nur noch per Name ausgewählt werden können, woraufhin dann die gesamte in der Zutatenliste angegebene Menge genommen wird. D.h. die beiden Eingabefelder: DropDown Zutat/Garnish und Mengenangabe fallen restlos weg.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+# Rework-02
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+- Gläser: Momentan wird die Einheit der Kapazität zwar geändert aber nicht umgerechnet. Wenn die Standardeinheit umgestellt wird, sollen alle Angaben (in der gesamten App) im richtigen Verhältnis umgerechnet werden. Rundung bei oz: 1 Nachkommastelle, bei ml: ganze Zahlen.
+- Zutat:
+  - Der Switch zwischen fest und flüssig ist etwas verschoben. Wenn flüssig ausgewählt ist, ist er in der Mitte, wenn fest ausgewählt ist, ist weit rechts von dem eigentlichen Switch.
+  - Es darf keine Verzeichnisse / Unterverzeichnisse mit dem gleichen Namen haben. Das gilt auch bei den Drinks.
+- Bar: Die Warnungsumrahmung, wenn Zutaten fehlen und der Tooltipp sollen genauso wie in der "Drinks in der Bar"-Spalte auch in der "Verfügbare Drinks"-Spalte angezeigt werden.
+- Drinks: Bei den Zubereitungsschritten wird bei allen Zutaten die flüssige Einheit in Klammern dahinter zur Mengenangabe genutzt. Hier soll dieselbe Einheit, wie in der Zutatenliste verwendet werden (also Stück bei fest und ml/oz bei flüssig).
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+# Rework-03
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+- Bei der Konvertierung der Einheiten (zwischen ml und oz) nach der Umstellung in den Einstellungen, verliert man Genauigkeit (z.B. 10ml->0.3oz->9ml). Das soll behoben werden, indem bei der Speicherung beide Werte mit ihrem neuen Eintrag gespeichert werden und jeweils abgerufen, wenn man die Einheit wechselt.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+# Rework-04
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+- Wenn man eine Zutat auf "fest" stellt, hat sie keinen Alkoholgehalt mehr. D.h. man kann ihn nicht mehr einstellen, er wird nicht einberechnet bei den Drinks und er wird im Verzeichnis in der Karte der Zutat nicht mehr angezeigt. Das ist nicht äquivalent zu alkoholfrei.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
