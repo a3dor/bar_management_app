@@ -3,7 +3,8 @@ import { invoke } from '@tauri-apps/api/core';
 import {
     Home, ChevronLeft, ChevronRight, Settings, Menu, Plus, Trash2, Edit,
     Wine, Beer, GlassWater, ListChecks, Wrench, AlertTriangle,
-    Download, X, Folder, File, BookOpenText, Check, Image as ImageIcon
+    Download, X, Folder, File, BookOpenText, Check, Image as ImageIcon,
+    Maximize2, Minimize2, Minus, Square
 } from 'lucide-react';
 
 const translations = {
@@ -272,6 +273,7 @@ export default function App() {
     const [theme, setTheme] = useState('default-dark');
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [defaultUnit, setDefaultUnit] = useState('ml');
+    const [isFullscreen, setIsFullscreen] = useState(false);
 
     const [history, setHistory] = useState([{ path: 'home', params: {} }]);
     const [historyIndex, setHistoryIndex] = useState(0);
@@ -382,20 +384,26 @@ export default function App() {
     }, [theme, activeColors, isActiveDark]);
 
     useEffect(() => {
-        invoke('set_fullscreen', { fullscreen: true }).catch(console.error);
+        invoke('is_fullscreen')
+            .then((fs) => setIsFullscreen(Boolean(fs)))
+            .catch(console.error);
 
-        const enforceFullscreen = () => {
-            invoke('set_fullscreen', { fullscreen: true }).catch(console.error);
+        const syncFullscreen = () => {
+            invoke('is_fullscreen')
+                .then((fs) => setIsFullscreen(Boolean(fs)))
+                .catch(console.error);
         };
 
-        window.addEventListener('resize', enforceFullscreen);
-        window.addEventListener('blur', enforceFullscreen);
-
-        return () => {
-            window.removeEventListener('resize', enforceFullscreen);
-            window.removeEventListener('blur', enforceFullscreen);
-        };
+        window.addEventListener('resize', syncFullscreen);
+        return () => window.removeEventListener('resize', syncFullscreen);
     }, []);
+
+    const toggleFullscreen = () => {
+        const nextState = !isFullscreen;
+        invoke('set_fullscreen', { fullscreen: nextState })
+            .then(() => setIsFullscreen(nextState))
+            .catch(console.error);
+    };
 
     const changeDefaultUnit = (newUnit) => {
         if (newUnit === defaultUnit) return;
@@ -444,6 +452,7 @@ export default function App() {
 
     const ctx = {
         lang, setLang, theme, setTheme, themes, activeTheme: activeThemeObj, colors: activeColors, isDark: isActiveDark,
+        isFullscreen, toggleFullscreen,
         t, navigate, goBack, goForward, currentPage, historyIndex, historyLength: history.length,
         equipment, setEquipment, glasses, setGlasses, categories, setCategories, ingredients, setIngredients, drinks, setDrinks,
         bars, setBars, labelColors, setLabelColors, defaultUnit, setDefaultUnit: changeDefaultUnit, customConfirm, setCustomConfirm
@@ -465,15 +474,89 @@ export default function App() {
                     '--border': activeColors.border,
                     '--danger': activeColors.danger
                 }}
-                className="flex h-screen w-full font-sans overflow-hidden transition-colors duration-300"
+                className="flex flex-col h-screen w-full font-sans overflow-hidden transition-colors duration-300 relative"
             >
-                <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
-                <main className="flex-1 flex flex-col h-full overflow-hidden">
-                    <TopBar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
-                    <div className="flex-1 overflow-y-auto p-6 printable-area">
-                        <PageRouter />
+                {!isFullscreen && (
+                    <div
+                        onMouseDown={(e) => {
+                            if (e.buttons === 1 && !e.target.closest('button')) {
+                                invoke('start_window_drag').catch(console.error);
+                            }
+                        }}
+                        onDoubleClick={(e) => {
+                            if (!e.target.closest('button')) {
+                                invoke('toggle_maximize_window').catch(console.error);
+                            }
+                        }}
+                        style={{
+                            backgroundColor: activeColors.bgSecondary,
+                            color: activeColors.textPrimary,
+                            borderColor: activeColors.border
+                        }}
+                        className="h-12 w-full px-4 border-b flex items-center justify-between select-none shrink-0 cursor-grab active:cursor-grabbing"
+                    >
+                        <div className="flex items-center gap-2.5">
+                            <span style={{ backgroundColor: activeColors.accent }} className="w-2.5 h-2.5 rounded-full" />
+                            <span className="text-sm font-bold tracking-wider uppercase">BAR BOOK</span>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                            <button
+                                type="button"
+                                onClick={() => invoke('minimize_window').catch(console.error)}
+                                style={{ color: activeColors.textSecondary }}
+                                className="h-9 w-10 rounded-md flex items-center justify-center hover:opacity-80 transition-opacity"
+                                title="Minimieren"
+                            >
+                                <Minus size={15} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => invoke('toggle_maximize_window').catch(console.error)}
+                                style={{ color: activeColors.textSecondary }}
+                                className="h-9 w-10 rounded-md flex items-center justify-center hover:opacity-80 transition-opacity"
+                                title="Maximieren"
+                            >
+                                <Square size={13} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => invoke('quit_app').catch(() => window.close())}
+                                style={{ backgroundColor: activeColors.danger, color: '#ffffff' }}
+                                className="h-9 w-10 rounded-md flex items-center justify-center hover:opacity-90 transition-opacity ml-1"
+                                title={t('quit')}
+                            >
+                                <X size={15} />
+                            </button>
+                        </div>
                     </div>
-                </main>
+                )}
+
+                <div className="flex flex-1 w-full overflow-hidden">
+                    <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
+                    <main className="flex-1 flex flex-col h-full overflow-hidden">
+                        <TopBar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+                        <div className="flex-1 overflow-y-auto p-6 printable-area">
+                            <PageRouter />
+                        </div>
+                    </main>
+                </div>
+
+                {/* Schwebender runder Fullscreen-Toggle-Button unten rechts */}
+                <button
+                    type="button"
+                    onClick={toggleFullscreen}
+                    style={{
+                        backgroundColor: activeColors.accent,
+                        color: '#ffffff',
+                        borderColor: activeColors.border
+                    }}
+                    title={isFullscreen ? 'Fenstermodus' : 'Vollbild'}
+                    aria-label={isFullscreen ? 'Fenstermodus' : 'Vollbild'}
+                    className="fixed bottom-6 right-6 z-40 w-12 h-12 rounded-full border shadow-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-transform"
+                >
+                    {isFullscreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
+                </button>
             </div>
 
             {/* Custom Confirm Modal (Safety replacement for alert/confirm) */}

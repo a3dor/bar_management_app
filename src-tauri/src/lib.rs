@@ -17,8 +17,12 @@ pub fn run() {
             storage::load_state,
             storage::load_themes,
             storage::save_themes,
-            storage::quit_app,
             storage::set_fullscreen,
+            storage::is_fullscreen,
+            storage::start_window_drag,
+            storage::minimize_window,
+            storage::toggle_maximize_window,
+            storage::quit_app
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

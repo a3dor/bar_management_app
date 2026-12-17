@@ -98,3 +98,9 @@ Ich will in der angehängten App folgende Verbesserungen / Veränderungen vorneh
 - An der Stelle mit dem Kommentar "TODO: insert exit button" soll ein Exit Button mit der Aufschrift "Quit" bzw. "Beenden" installiert werden. Dieser soll die Anwendung beenden. Wenn Du dafür RUST schreiben muss, gib mir ebenfalls den Code und sag mir, was sonst wo implementiert werden muss.
 - Die App soll Vollbildmodus erzwingen und im Vollbildmodus starten. Wenn Du dafür RUST schreiben muss, gib mir ebenfalls den Code und sag mir, was sonst wo implementiert werden muss.
 Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+# UI-Rework-04
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+- Es soll nun nicht mehr der Vollbildschirm erzwungen werden, sondern ein runder Knopf mit dem normalen Fullscreen Icon unten rechts in der Ecke schweben. Mit diesem kann man den Fullscreen togglen. Wenn die App im Fenstermodus ist, soll das andere Icon angezeigt werden. Wenn Du dafür RUST schreiben muss, gib mir ebenfalls den Code und sag mir, was sonst wo implementiert werden muss.
+- Die Windows Titelleiste soll im Fenstermodus anders aussehen. Sie soll das aktuell eingestellte Theme haben und etwas höher sein als normal. Wenn Du dafür RUST schreiben muss, gib mir ebenfalls den Code und sag mir, was sonst wo implementiert werden muss.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
