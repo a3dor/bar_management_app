@@ -381,6 +381,22 @@ export default function App() {
         });
     }, [theme, activeColors, isActiveDark]);
 
+    useEffect(() => {
+        invoke('set_fullscreen', { fullscreen: true }).catch(console.error);
+
+        const enforceFullscreen = () => {
+            invoke('set_fullscreen', { fullscreen: true }).catch(console.error);
+        };
+
+        window.addEventListener('resize', enforceFullscreen);
+        window.addEventListener('blur', enforceFullscreen);
+
+        return () => {
+            window.removeEventListener('resize', enforceFullscreen);
+            window.removeEventListener('blur', enforceFullscreen);
+        };
+    }, []);
+
     const changeDefaultUnit = (newUnit) => {
         if (newUnit === defaultUnit) return;
         const oldUnit = defaultUnit;

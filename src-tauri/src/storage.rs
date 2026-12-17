@@ -46,6 +46,16 @@ pub fn load_themes(app: AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
+pub fn set_fullscreen(app: AppHandle, fullscreen: bool) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("main") {
+        window
+            .set_fullscreen(fullscreen)
+            .map_err(|e| format!("Fehler beim Setzen des Vollbildmodus: {}", e))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 pub fn quit_app(app: AppHandle) {
     app.exit(0);
 }
