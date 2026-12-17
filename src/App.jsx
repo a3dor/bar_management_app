@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import {
     Home, ChevronLeft, ChevronRight, Settings, Menu, Plus, Trash2, Edit,
     Wine, Beer, GlassWater, ListChecks, Wrench, AlertTriangle,
-    Download, X, Folder, File, Check, Image as ImageIcon
+    Download, X, Folder, File, BookOpenText, Check, Image as ImageIcon
 } from 'lucide-react';
 
 const translations = {
@@ -76,7 +76,8 @@ const translations = {
         imageUpload: "Lokales Bild hochladen",
         portrait: "Hochformat (Portrait)",
         landscape: "Querformat (Landscape)",
-        orientation: "Ausrichtung"
+        orientation: "Ausrichtung",
+        quit: "Beenden"
     },
     en: {
         home: "Home",
@@ -147,7 +148,8 @@ const translations = {
         imageUpload: "Upload Local Image",
         portrait: "Portrait",
         landscape: "Landscape",
-        orientation: "Orientation"
+        orientation: "Orientation",
+        quit: "Quit"
     }
 };
 
@@ -615,6 +617,17 @@ const Sidebar = ({ isOpen }) => {
                         <option value="en">English</option>
                     </select>
                 </div>
+                <div>
+                    <button
+                        type="button"
+                        onClick={() => invoke('quit_app').catch(() => window.close())}
+                        style={{ backgroundColor: colors.danger, color: '#ffffff' }}
+                        className="w-full py-2 px-3 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity shadow-sm"
+                    >
+                        <X size={16} />
+                        <span>{t('quit')}</span>
+                    </button>
+                </div>
             </div>
         </div>
     );
@@ -849,7 +862,7 @@ const HomeView = () => {
         <div className="max-w-5xl mx-auto">
             <h1 className="text-3xl font-bold mb-8 text-center sm:text-left">{t('home')}</h1>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <Panel title={t('bars')} icon={Wine} path="bars" />
+                <Panel title={t('bars')} icon={BookOpenText} path="bars" />
                 <Panel title={t('drinks')} icon={Wine} path="drinks" />
                 <Panel title={t('ingredients')} icon={ListChecks} path="ingredients" />
                 <Panel title={t('glasses')} icon={GlassWater} path="glasses" />

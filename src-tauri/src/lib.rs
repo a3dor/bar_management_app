@@ -8,7 +8,8 @@ pub fn run() {
             storage::save_state,
             storage::load_state,
             storage::load_themes,
-            storage::save_themes
+            storage::save_themes,
+            storage::quit_app,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -46,6 +46,11 @@ pub fn load_themes(app: AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
+pub fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command]
 pub fn save_themes(app: AppHandle, themes_json: String) -> Result<(), String> {
     let path = get_themes_file(&app)?;
     fs::write(&path, themes_json)
