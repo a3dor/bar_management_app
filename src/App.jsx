@@ -367,9 +367,17 @@ export default function App() {
     const goForward = () => setHistoryIndex(Math.min(history.length - 1, historyIndex + 1));
     const currentPage = history[historyIndex];
 
+    const activeThemeObj = themes[theme] || DEFAULT_THEMES['default-dark'];
+    const activeColors = activeThemeObj.colors;
+    const isActiveDark = Boolean(activeThemeObj.isDark);
+
     useEffect(() => {
-        document.documentElement.className = theme;
-    }, [theme]);
+        document.documentElement.className = isActiveDark ? 'dark' : '';
+        document.documentElement.dataset.theme = theme;
+        Object.entries(activeColors || {}).forEach(([key, hex]) => {
+            document.documentElement.style.setProperty(`--theme-${key}`, hex);
+        });
+    }, [theme, activeColors, isActiveDark]);
 
     const changeDefaultUnit = (newUnit) => {
         if (newUnit === defaultUnit) return;
@@ -417,24 +425,30 @@ export default function App() {
     };
 
     const ctx = {
-        lang, setLang, theme, setTheme, t, navigate, goBack, goForward, currentPage, historyIndex, historyLength: history.length,
+        lang, setLang, theme, setTheme, themes, activeTheme: activeThemeObj, colors: activeColors, isDark: isActiveDark,
+        t, navigate, goBack, goForward, currentPage, historyIndex, historyLength: history.length,
         equipment, setEquipment, glasses, setGlasses, categories, setCategories, ingredients, setIngredients, drinks, setDrinks,
         bars, setBars, labelColors, setLabelColors, defaultUnit, setDefaultUnit: changeDefaultUnit, customConfirm, setCustomConfirm
     };
 
-    const themeClasses = {
-        light: 'bg-gray-50 text-gray-900',
-        dark: 'bg-gray-900 text-gray-100',
-        pastelBlue: 'bg-blue-50 text-slate-800',
-        pastelPink: 'bg-pink-50 text-rose-900',
-        pastelGreen: 'bg-green-50 text-emerald-900',
-    };
-
-    const currentThemeClass = themeClasses[theme] || themeClasses.dark;
-
     return (
         <AppContext.Provider value={ctx}>
-            <div className={`flex h-screen w-full font-sans overflow-hidden transition-colors duration-300 ${currentThemeClass}`}>
+            <div
+                style={{
+                    backgroundColor: activeColors.bgPrimary,
+                    color: activeColors.textPrimary,
+                    '--bg-primary': activeColors.bgPrimary,
+                    '--bg-secondary': activeColors.bgSecondary,
+                    '--bg-surface': activeColors.bgSurface,
+                    '--bg-hover': activeColors.bgHover,
+                    '--text-primary': activeColors.textPrimary,
+                    '--text-secondary': activeColors.textSecondary,
+                    '--accent': activeColors.accent,
+                    '--border': activeColors.border,
+                    '--danger': activeColors.danger
+                }}
+                className="flex h-screen w-full font-sans overflow-hidden transition-colors duration-300"
+            >
                 <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
                 <main className="flex-1 flex flex-col h-full overflow-hidden">
                     <TopBar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
@@ -447,8 +461,11 @@ export default function App() {
             {/* Custom Confirm Modal (Safety replacement for alert/confirm) */}
             {customConfirm.open && (
                 <div className="fixed inset-0 bg-black/60 z-[999] flex items-center justify-center p-4 backdrop-blur-sm">
-                    <div className="bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 max-w-md w-full p-6 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 animate-in fade-in zoom-in-95 duration-150">
-                        <h3 className="text-xl font-bold mb-2 flex items-center gap-2 text-red-500">
+                    <div
+                        style={{ backgroundColor: activeColors.bgSurface, color: activeColors.textPrimary, borderColor: activeColors.border }}
+                        className="max-w-md w-full p-6 rounded-2xl shadow-2xl border animate-in fade-in zoom-in-95 duration-150"
+                    >
+                        <h3 style={{ color: activeColors.danger }} className="text-xl font-bold mb-2 flex items-center gap-2">
                             <AlertTriangle size={24} /> {customConfirm.title}
                         </h3>
                         <p className="opacity-90 mb-6 text-sm">{customConfirm.message}</p>
@@ -464,15 +481,16 @@ export default function App() {
                 </div>
             )}
 
-            {/* Global CSS Inject to ensure Select Dropdowns match the Theme */}
+            {/* Global CSS Inject to ensure Select Dropdowns & Theme Tokens match active JSON Theme */}
             <style>{`
         select {
-          background-color: ${theme === 'dark' ? '#1f2937' : theme === 'pastelBlue' ? '#e2e8f0' : theme === 'pastelPink' ? '#ffe4e6' : theme === 'pastelGreen' ? '#d1fae5' : '#ffffff'} !important;
-          color: ${theme === 'dark' ? '#f3f4f6' : '#111827'} !important;
+          background-color: ${activeColors.bgSurface} !important;
+          color: ${activeColors.textPrimary} !important;
+          border-color: ${activeColors.border} !important;
         }
         select option {
-          background-color: ${theme === 'dark' ? '#111827' : '#ffffff'} !important;
-          color: ${theme === 'dark' ? '#f3f4f6' : '#111827'} !important;
+          background-color: ${activeColors.bgSecondary} !important;
+          color: ${activeColors.textPrimary} !important;
         }
         @media print {
           body * { visibility: hidden; }
