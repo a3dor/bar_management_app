@@ -87,8 +87,11 @@ const translations = {
         nonAlcoholicVisitors: "Alkoholfreie Besucher (non_alcoholic_visitors)",
         durationHours: "Dauer in Stunden (duration_hours)",
         drinksPerPersonHour: "Drinks pro Person / Stunde (drinks_per_person_hour)",
-        bufferLabel: "Puffer als Dezimalzahl (buffer)",
-        peakAmplitudeLabel: "Peak-Amplitude (peak_amplitude)"
+        bufferLabel: "Puffer (%)",
+        peakAmplitudeLabel: "Peak-Amplitude (%)",
+        peakWidthLabel: "Peak-Breite (%)",
+        peakPositionLabel: "Peak-Zeitpunkt (%)",
+        drinkPopularity: "Popularität der Drinks"
     },
     en: {
         home: "Home",
@@ -169,8 +172,11 @@ const translations = {
         nonAlcoholicVisitors: "Non-alcoholic visitors (non_alcoholic_visitors)",
         durationHours: "Duration in hours (duration_hours)",
         drinksPerPersonHour: "Drinks per person / hour (drinks_per_person_hour)",
-        bufferLabel: "Buffer as decimal (buffer)",
-        peakAmplitudeLabel: "Peak amplitude (peak_amplitude)"
+        bufferLabel: "Buffer (%)",
+        peakAmplitudeLabel: "Peak amplitude (%)",
+        peakWidthLabel: "Peak width (%)",
+        peakPositionLabel: "Peak timing (%)",
+        drinkPopularity: "Drink popularity"
     }
 };
 
@@ -2340,9 +2346,12 @@ const EventCalculatorView = ({ initialBarId }) => {
         non_alcoholic_visitors: 10,
         duration_hours: 4,
         drinks_per_person_hour: 1.5,
-        buffer: 0.1,
-        peak_amplitude: 0.5
+        buffer_pct: 10,
+        peak_amplitude_pct: 50,
+        peak_width_pct: 22,
+        peak_position_pct: 55
     });
+    const [popularityByDrinkId, setPopularityByDrinkId] = useState({});
     const [results, setResults] = useState(null);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
@@ -2360,6 +2369,23 @@ const EventCalculatorView = ({ initialBarId }) => {
         ? (selectedBar.drinkIds || []).map(id => drinks.find(d => d.id === id)).filter(Boolean)
         : [];
 
+    useEffect(() => {
+        setPopularityByDrinkId(prev => {
+            const next = {};
+            barDrinks.forEach(drink => {
+                next[drink.id] = prev[drink.id] !== undefined ? prev[drink.id] : 50;
+            });
+            return next;
+        });
+    }, [selectedBarId, barDrinks.length]);
+
+    const parseIntPct = (raw, min = 0, max = null) => {
+        const cleaned = String(raw ?? '').replace(/[^\d]/g, '');
+        const num = cleaned === '' ? 0 : parseInt(cleaned, 10);
+        const clampedMin = Math.max(min, num);
+        return max !== null ? Math.min(max, clampedMin) : clampedMin;
+    };
+
     const buildCalculatorDrinks = () =>
         barDrinks.map(drink => {
             const ingredientMap = {};
@@ -2374,9 +2400,10 @@ const EventCalculatorView = ({ initialBarId }) => {
             });
 
             const abvPercent = parseFloat(drink.calculatedAbv) || 0;
+            const popPct = Math.min(100, Math.max(0, parseInt(popularityByDrinkId[drink.id] ?? 50, 10) || 0));
             return {
                 name: drink.name,
-                popularity_score: 1.0,
+                popularity_score: popPct / 100,
                 abv: Math.min(1, Math.max(0, abvPercent / 100)),
                 ingredients: ingredientMap
             };
@@ -2386,13 +2413,20 @@ const EventCalculatorView = ({ initialBarId }) => {
         setError('');
         setLoading(true);
         try {
+            const bufferDecimal = parseIntPct(params.buffer_pct, 0) / 100;
+            const peakAmplitudeDecimal = parseIntPct(params.peak_amplitude_pct, 0) / 100;
+            const peakWidthPct = parseIntPct(params.peak_width_pct, 0, 100);
+            const peakPositionPct = parseIntPct(params.peak_position_pct, 0, 100);
+
             const payload = {
                 totalVisitors: Math.max(0, parseInt(params.total_visitors, 10) || 0),
                 nonAlcoholicVisitors: Math.max(0, parseInt(params.non_alcoholic_visitors, 10) || 0),
                 durationHours: parseFloat(params.duration_hours) || 0,
                 drinksPerPersonHour: parseFloat(params.drinks_per_person_hour) || 0,
-                buffer: parseFloat(params.buffer) || 0,
-                peakAmplitude: parseFloat(params.peak_amplitude) || 0,
+                buffer: bufferDecimal,
+                peakAmplitude: peakAmplitudeDecimal,
+                peakWidthPct,
+                peakPositionPct,
                 drinks: buildCalculatorDrinks()
             };
             const output = await invoke('run_calculator', payload);
@@ -2461,19 +2495,80 @@ const EventCalculatorView = ({ initialBarId }) => {
                     <Input
                         type="number"
                         min="0"
-                        step="0.05"
+                        step="1"
                         label={t('bufferLabel')}
-                        value={params.buffer}
-                        onChange={v => setParams({ ...params, buffer: v })}
+                        value={params.buffer_pct}
+                        onChange={v => setParams({ ...params, buffer_pct: parseIntPct(v, 0) })}
                     />
                     <Input
                         type="number"
                         min="0"
-                        step="0.1"
+                        step="1"
                         label={t('peakAmplitudeLabel')}
-                        value={params.peak_amplitude}
-                        onChange={v => setParams({ ...params, peak_amplitude: v })}
+                        value={params.peak_amplitude_pct}
+                        onChange={v => setParams({ ...params, peak_amplitude_pct: parseIntPct(v, 0) })}
                     />
+                    <Input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="1"
+                        label={t('peakWidthLabel')}
+                        value={params.peak_width_pct}
+                        onChange={v => setParams({ ...params, peak_width_pct: parseIntPct(v, 0, 100) })}
+                    />
+                    <Input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="1"
+                        label={t('peakPositionLabel')}
+                        value={params.peak_position_pct}
+                        onChange={v => setParams({ ...params, peak_position_pct: parseIntPct(v, 0, 100) })}
+                    />
+                </div>
+
+                <div className="w-full">
+                    <label style={{ color: colors.textSecondary }} className="block text-sm mb-2 font-bold">
+                        {t('drinkPopularity')}
+                    </label>
+                    <div
+                        style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border }}
+                        className="w-full max-h-60 overflow-y-auto rounded-xl border divide-y"
+                    >
+                        {barDrinks.length === 0 ? (
+                            <p className="p-4 text-sm opacity-60">{t('empty')}</p>
+                        ) : (
+                            barDrinks.map(drink => {
+                                const val = popularityByDrinkId[drink.id] ?? 50;
+                                return (
+                                    <div key={drink.id} className="p-3 flex items-center gap-4">
+                                        <span className="w-40 shrink-0 text-sm font-semibold truncate" title={drink.name}>
+                                            {drink.name}
+                                        </span>
+                                        <input
+                                            type="range"
+                                            min="0"
+                                            max="100"
+                                            step="1"
+                                            value={val}
+                                            onChange={e =>
+                                                setPopularityByDrinkId(prev => ({
+                                                    ...prev,
+                                                    [drink.id]: Number(e.target.value)
+                                                }))
+                                            }
+                                            style={{ accentColor: colors.accent }}
+                                            className="flex-1 cursor-pointer"
+                                        />
+                                        <span style={{ color: colors.accent }} className="w-14 text-right text-sm font-bold shrink-0">
+                                            {val}%
+                                        </span>
+                                    </div>
+                                );
+                            })
+                        )}
+                    </div>
                 </div>
 
                 <div className="flex justify-end">
