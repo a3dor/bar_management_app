@@ -101,7 +101,44 @@ impl Calculator {
     }
 
     fn calculate_expected_drinks_per_person(&self) -> f64 {
-        todo!()
+        const STEPS: usize = 120;
+
+        let duration = self.duration_hours;
+
+        let peak_position = duration * 0.55;
+        let sigma = (duration * 0.22).max(0.001);
+
+        let step_size = duration / STEPS as f64;
+
+        let mut integral = 0.0;
+
+        for i in 0..=STEPS {
+            let t = i as f64 * step_size;
+
+            let distance = t - peak_position;
+
+            let gaussian = E.powf(
+                -(distance * distance)
+                    / (2.0 * sigma * sigma)
+            );
+
+            let intensity = self.drinks_per_person_hour
+                * (1.0 + self.peak_amplitude * gaussian);
+
+            // Simpson's rule weights:
+            // 1, 4, 2, 4, 2, ..., 4, 1
+            let weight = if i == 0 || i == STEPS {
+                1.0
+            } else if i % 2 == 0 {
+                2.0
+            } else {
+                4.0
+            };
+
+            integral += weight * intensity;
+        }
+
+        integral * step_size / 3.0
     }
 
     fn distribute_drinks(
