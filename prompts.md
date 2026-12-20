@@ -160,4 +160,7 @@ Ich will in der angehängten App folgende Verbesserungen / Veränderungen vorneh
 Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
 
 # Calculator-UI-03
-- Peak Amplitude, Peak Breite, Peak Zeitpunkt, avg Drinks/h, Popularitäten in Advanced Setting verstecken
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+- Im Event-Rechner soll ein Switch hinzugefügt werden, der Advanced-Settings toggled. Die folgenden Optionen im Event-Rechner sollen nur im Advanced-Modus sichtbar sein und sonst auf den jeweiligen default-Werten stehen: Peak Amplitude (default: 50), Peak Breite (default: 22), Peak Zeitpunkt (default: 55), avg Drinks/h (default: 1.5), Drink-Popularitäten (default: 50 bei allen).
+- Der Event-Rechner soll immer auf den letzten Einstellungen bleiben, wenn die App geschlossen wird oder woanders hin navigiert wird, soll man nicht alles neu einstellen müssen.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
