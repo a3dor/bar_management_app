@@ -14,7 +14,11 @@
       {
         "title": "Bar Management App",
         "width": 1200,
-        "height": 800
+        "height": 800,
+        "fullscreen": false,
+        "maximizable": true,
+        "resizable": true,
+        "decorations": true
       }
     ],
     "security": {

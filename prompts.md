@@ -83,6 +83,29 @@ Ich will in der angehängten App folgende Verbesserungen / Veränderungen vorneh
 - Wenn man eine Zutat auf "fest" stellt, hat sie keinen Alkoholgehalt mehr. D.h. man kann ihn nicht mehr einstellen, er wird nicht einberechnet bei den Drinks und er wird im Verzeichnis in der Karte der Zutat nicht mehr angezeigt. Das ist nicht äquivalent zu alkoholfrei.
 Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
 
+# UI-Rework-01
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+- Der Code soll so verändert werden, dass alle Themes gleich einfach implementiert werden können. Sie sollen aus einer JSON Datei ausgelesen werden. In dieser Datei sind dann die einzelnen Farben benannt und mit HEX codes versehen. Das Programm liest dies dann aus und überträgt es an alle Stellen. Wenn die JSON nicht existiert, soll sie erstellt werden. die beiden Themes default-dark und default-light sollen hardcoded sein und beim Start im JSON überschrieben bzw. hinzugefügt werden. Wenn Du dafür RUST schreiben muss, gib mir ebenfalls den Code und sag mir, was sonst wo implementiert werden muss.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+# UI-Rework-02
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+- Momentan ist das gesamte Fenster einfach nur grau. An vielen Stellen sind Farben immer noch hardcoded. Es sollen keine Farben mehr hardcoded sein, an Stellen die nicht die default themes darstellen. Alles soll vom aktuellen Theme kommen.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+# UI-Rework-03
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+- An der Stelle mit dem Kommentar "TODO: insert exit button" soll ein Exit Button mit der Aufschrift "Quit" bzw. "Beenden" installiert werden. Dieser soll die Anwendung beenden. Wenn Du dafür RUST schreiben muss, gib mir ebenfalls den Code und sag mir, was sonst wo implementiert werden muss.
+- Die App soll Vollbildmodus erzwingen und im Vollbildmodus starten. Wenn Du dafür RUST schreiben muss, gib mir ebenfalls den Code und sag mir, was sonst wo implementiert werden muss.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+# UI-Rework-04
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+- Es soll nun nicht mehr der Vollbildschirm erzwungen werden, sondern ein runder Knopf mit dem normalen Fullscreen Icon unten rechts in der Ecke schweben. Mit diesem kann man den Fullscreen togglen. Wenn die App im Fenstermodus ist, soll das andere Icon angezeigt werden. Wenn Du dafür RUST schreiben muss, gib mir ebenfalls den Code und sag mir, was sonst wo implementiert werden muss.
+- Die Windows Titelleiste soll im Fenstermodus anders aussehen. Sie soll das aktuell eingestellte Theme haben und etwas höher sein als normal. Wenn Du dafür RUST schreiben muss, gib mir ebenfalls den Code und sag mir, was sonst wo implementiert werden muss.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+
 # Implementation-Calculator-01
 Implementiere die Methode run_calculator. Du darfst (und sollst wenn sinnvoll) Hilfsmethoden oder structs definieren. Dein Code soll effizient sein und sich an Qualitätsstandards, wie Wartbarkeit, Lesbarkeit und Clean Code halten. Folgende Models gibt es:
 ```Rust

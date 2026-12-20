@@ -3,7 +3,8 @@ import { invoke } from '@tauri-apps/api/core';
 import {
     Home, ChevronLeft, ChevronRight, Settings, Menu, Plus, Trash2, Edit,
     Wine, Beer, GlassWater, ListChecks, Wrench, AlertTriangle,
-    Download, X, Folder, File, Check, Image as ImageIcon
+    Download, X, Folder, File, BookOpenText, Check, Image as ImageIcon,
+    Maximize2, Minimize2, Minus, Square
 } from 'lucide-react';
 
 const translations = {
@@ -76,7 +77,8 @@ const translations = {
         imageUpload: "Lokales Bild hochladen",
         portrait: "Hochformat (Portrait)",
         landscape: "Querformat (Landscape)",
-        orientation: "Ausrichtung"
+        orientation: "Ausrichtung",
+        quit: "Beenden"
     },
     en: {
         home: "Home",
@@ -147,11 +149,67 @@ const translations = {
         imageUpload: "Upload Local Image",
         portrait: "Portrait",
         landscape: "Landscape",
-        orientation: "Orientation"
+        orientation: "Orientation",
+        quit: "Quit"
     }
 };
 
 const ICON_OPTIONS = ['Wine', 'Beer', 'GlassWater', 'Wrench', 'ListChecks', 'Droplet', 'Flame', 'Snowflake', 'Clock'];
+
+const DEFAULT_THEMES = {
+    'default-dark': {
+        isDark: true,
+        colors: {
+            bgPrimary: '#111827',
+            bgSecondary: '#030712',
+            bgSurface: '#1f2937',
+            bgHover: '#374151',
+            textPrimary: '#f3f4f6',
+            textSecondary: '#9ca3af',
+            accent: '#3b82f6',
+            border: '#374151',
+            danger: '#ef4444'
+        }
+    },
+    'default-light': {
+        isDark: false,
+        colors: {
+            bgPrimary: '#f9fafb',
+            bgSecondary: '#ffffff',
+            bgSurface: '#ffffff',
+            bgHover: '#f3f4f6',
+            textPrimary: '#111827',
+            textSecondary: '#4b5563',
+            accent: '#2563eb',
+            border: '#e5e7eb',
+            danger: '#ef4444'
+        }
+    }
+};
+
+const normalizeThemeEntry = (entry, fallbackColors) => {
+    const rawColors = entry?.colors && typeof entry.colors === 'object' ? entry.colors : {};
+    const mergedColors = { ...fallbackColors, ...rawColors };
+    return {
+        isDark: typeof entry?.isDark === 'boolean' ? entry.isDark : false,
+        colors: mergedColors
+    };
+};
+
+const buildThemesWithDefaults = (rawThemesObj = {}) => {
+    const result = {};
+    const baseColors = DEFAULT_THEMES['default-light'].colors;
+
+    Object.entries(rawThemesObj || {}).forEach(([name, entry]) => {
+        if (name !== 'default-dark' && name !== 'default-light') {
+            result[name] = normalizeThemeEntry(entry, baseColors);
+        }
+    });
+
+    result['default-dark'] = normalizeThemeEntry(DEFAULT_THEMES['default-dark'], DEFAULT_THEMES['default-dark'].colors);
+    result['default-light'] = normalizeThemeEntry(DEFAULT_THEMES['default-light'], DEFAULT_THEMES['default-light'].colors);
+    return result;
+};
 const getIconComponent = (name, props) => {
     const icons = { Wine, Beer, GlassWater, Wrench, ListChecks };
     const Comp = icons[name] || File;
@@ -211,9 +269,11 @@ const parseFraction = (val) => {
 
 export default function App() {
     const [lang, setLang] = useState('de');
-    const [theme, setTheme] = useState('dark');
+    const [themes, setThemes] = useState(() => buildThemesWithDefaults({}));
+    const [theme, setTheme] = useState('default-dark');
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [defaultUnit, setDefaultUnit] = useState('ml');
+    const [isFullscreen, setIsFullscreen] = useState(false);
 
     const [history, setHistory] = useState([{ path: 'home', params: {} }]);
     const [historyIndex, setHistoryIndex] = useState(0);
@@ -231,14 +291,37 @@ export default function App() {
 
     const [isLoaded, setIsLoaded] = useState(false);
 
-    // 1. Daten beim Start laden
+    // 1. Daten & Themes beim Start laden (themes.json anlegen & Defaults überschreiben)
     useEffect(() => {
-        invoke('load_state').then((data) => {
-            if (data && data !== "{}") {
+        Promise.all([
+            invoke('load_state').catch((err) => {
+                console.error(err);
+                return "{}";
+            }),
+            invoke('load_themes').catch((err) => {
+                console.error(err);
+                return "{}";
+            })
+        ]).then(([stateData, themesData]) => {
+            let parsedThemes = {};
+            try {
+                if (themesData && themesData !== "{}") {
+                    parsedThemes = JSON.parse(themesData);
+                }
+            } catch (e) {
+                console.error("Fehler beim Parsen von themes.json", e);
+            }
+
+            const mergedThemes = buildThemesWithDefaults(parsedThemes);
+            setThemes(mergedThemes);
+            invoke('save_themes', { themesJson: JSON.stringify(mergedThemes, null, 2) }).catch(console.error);
+
+            let loadedThemeName = null;
+            if (stateData && stateData !== "{}") {
                 try {
-                    const parsed = JSON.parse(data);
+                    const parsed = JSON.parse(stateData);
                     if (parsed.lang) setLang(parsed.lang);
-                    if (parsed.theme) setTheme(parsed.theme);
+                    if (parsed.theme) loadedThemeName = parsed.theme;
                     if (parsed.defaultUnit) setDefaultUnit(parsed.defaultUnit);
                     if (parsed.equipment) setEquipment(parsed.equipment);
                     if (parsed.glasses) setGlasses(parsed.glasses);
@@ -251,8 +334,15 @@ export default function App() {
                     console.error("Fehler beim Parsen der Speicherdaten", e);
                 }
             }
+
+            if (loadedThemeName && mergedThemes[loadedThemeName]) {
+                setTheme(loadedThemeName);
+            } else {
+                setTheme('default-dark');
+            }
+
             setIsLoaded(true);
-        }).catch(console.error);
+        });
     }, []);
 
     // 2. Daten automatisch speichern, wenn sich Zustände ändern
@@ -281,9 +371,39 @@ export default function App() {
     const goForward = () => setHistoryIndex(Math.min(history.length - 1, historyIndex + 1));
     const currentPage = history[historyIndex];
 
+    const activeThemeObj = themes[theme] || DEFAULT_THEMES['default-dark'];
+    const activeColors = activeThemeObj.colors;
+    const isActiveDark = Boolean(activeThemeObj.isDark);
+
     useEffect(() => {
-        document.documentElement.className = theme;
-    }, [theme]);
+        document.documentElement.className = isActiveDark ? 'dark' : '';
+        document.documentElement.dataset.theme = theme;
+        Object.entries(activeColors || {}).forEach(([key, hex]) => {
+            document.documentElement.style.setProperty(`--theme-${key}`, hex);
+        });
+    }, [theme, activeColors, isActiveDark]);
+
+    useEffect(() => {
+        invoke('is_fullscreen')
+            .then((fs) => setIsFullscreen(Boolean(fs)))
+            .catch(console.error);
+
+        const syncFullscreen = () => {
+            invoke('is_fullscreen')
+                .then((fs) => setIsFullscreen(Boolean(fs)))
+                .catch(console.error);
+        };
+
+        window.addEventListener('resize', syncFullscreen);
+        return () => window.removeEventListener('resize', syncFullscreen);
+    }, []);
+
+    const toggleFullscreen = () => {
+        const nextState = !isFullscreen;
+        invoke('set_fullscreen', { fullscreen: nextState })
+            .then(() => setIsFullscreen(nextState))
+            .catch(console.error);
+    };
 
     const changeDefaultUnit = (newUnit) => {
         if (newUnit === defaultUnit) return;
@@ -331,38 +451,104 @@ export default function App() {
     };
 
     const ctx = {
-        lang, setLang, theme, setTheme, t, navigate, goBack, goForward, currentPage, historyIndex, historyLength: history.length,
+        lang, setLang, theme, setTheme, themes, activeTheme: activeThemeObj, colors: activeColors, isDark: isActiveDark,
+        isFullscreen, toggleFullscreen,
+        t, navigate, goBack, goForward, currentPage, historyIndex, historyLength: history.length,
         equipment, setEquipment, glasses, setGlasses, categories, setCategories, ingredients, setIngredients, drinks, setDrinks,
         bars, setBars, labelColors, setLabelColors, defaultUnit, setDefaultUnit: changeDefaultUnit, customConfirm, setCustomConfirm
     };
 
-    const themeClasses = {
-        light: 'bg-gray-50 text-gray-900',
-        dark: 'bg-gray-900 text-gray-100',
-        pastelBlue: 'bg-blue-50 text-slate-800',
-        pastelPink: 'bg-pink-50 text-rose-900',
-        pastelGreen: 'bg-green-50 text-emerald-900',
-    };
-
-    const currentThemeClass = themeClasses[theme] || themeClasses.dark;
-
     return (
         <AppContext.Provider value={ctx}>
-            <div className={`flex h-screen w-full font-sans overflow-hidden transition-colors duration-300 ${currentThemeClass}`}>
-                <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
-                <main className="flex-1 flex flex-col h-full overflow-hidden">
-                    <TopBar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
-                    <div className="flex-1 overflow-y-auto p-6 printable-area">
-                        <PageRouter />
+            <div
+                style={{
+                    backgroundColor: activeColors.bgPrimary,
+                    color: activeColors.textPrimary,
+                    '--bg-primary': activeColors.bgPrimary,
+                    '--bg-secondary': activeColors.bgSecondary,
+                    '--bg-surface': activeColors.bgSurface,
+                    '--bg-hover': activeColors.bgHover,
+                    '--text-primary': activeColors.textPrimary,
+                    '--text-secondary': activeColors.textSecondary,
+                    '--accent': activeColors.accent,
+                    '--border': activeColors.border,
+                    '--danger': activeColors.danger
+                }}
+                className="flex flex-col h-screen w-full font-sans overflow-hidden transition-colors duration-300 relative"
+            >
+                {isFullscreen && (
+                    <div
+                        style={{
+                            backgroundColor: activeColors.bgSecondary,
+                            color: activeColors.textPrimary,
+                            borderColor: activeColors.border
+                        }}
+                        className="h-12 w-full px-4 border-b flex items-center justify-between select-none shrink-0"
+                    >
+                        <div className="flex items-center gap-2.5">
+                            <span style={{ backgroundColor: activeColors.accent }} className="w-2.5 h-2.5 rounded-full" />
+                            <span className="text-sm font-bold tracking-wider uppercase">BAR BOOK</span>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                            <button
+                                type="button"
+                                onClick={() => invoke('minimize_window').catch(console.error)}
+                                style={{ color: activeColors.textSecondary, fontSize: 2, }}
+                                className="h-9 w-10 rounded-md flex items-center justify-center hover:opacity-80 transition-opacity"
+                                title="Minimieren"
+                            >
+                                <Minus size={15} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => invoke('quit_app').catch(() => window.close())}
+                                style={{ backgroundColor: activeColors.danger, color: '#ffffff', fontSize: 2, }}
+                                className="h-9 w-10 rounded-md flex items-center justify-center hover:opacity-90 transition-opacity ml-1"
+                                title={t('quit')}
+                            >
+                                <X size={15} />
+                            </button>
+                        </div>
                     </div>
-                </main>
+                )}
+
+                <div className="flex flex-1 w-full overflow-hidden">
+                    <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
+                    <main className="flex-1 flex flex-col h-full overflow-hidden">
+                        <TopBar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+                        <div className="flex-1 overflow-y-auto p-6 printable-area">
+                            <PageRouter />
+                        </div>
+                    </main>
+                </div>
+
+                {/* Schwebender runder Fullscreen-Toggle-Button unten rechts */}
+                <button
+                    type="button"
+                    onClick={toggleFullscreen}
+                    style={{
+                        backgroundColor: activeColors.accent,
+                        color: '#ffffff',
+                        borderColor: activeColors.border,
+                        fontSize: 11,
+                    }}
+                    title={isFullscreen ? 'Fenstermodus' : 'Vollbild'}
+                    aria-label={isFullscreen ? 'Fenstermodus' : 'Vollbild'}
+                    className="fixed bottom-6 right-6 z-40 w-12 h-12 rounded-full border shadow-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-transform"
+                >
+                    {isFullscreen ? <Minimize2 size={50} /> : <Maximize2 size={50} />}
+                </button>
             </div>
 
             {/* Custom Confirm Modal (Safety replacement for alert/confirm) */}
             {customConfirm.open && (
                 <div className="fixed inset-0 bg-black/60 z-[999] flex items-center justify-center p-4 backdrop-blur-sm">
-                    <div className="bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 max-w-md w-full p-6 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 animate-in fade-in zoom-in-95 duration-150">
-                        <h3 className="text-xl font-bold mb-2 flex items-center gap-2 text-red-500">
+                    <div
+                        style={{ backgroundColor: activeColors.bgSurface, color: activeColors.textPrimary, borderColor: activeColors.border }}
+                        className="max-w-md w-full p-6 rounded-2xl shadow-2xl border animate-in fade-in zoom-in-95 duration-150"
+                    >
+                        <h3 style={{ color: activeColors.danger }} className="text-xl font-bold mb-2 flex items-center gap-2">
                             <AlertTriangle size={24} /> {customConfirm.title}
                         </h3>
                         <p className="opacity-90 mb-6 text-sm">{customConfirm.message}</p>
@@ -378,15 +564,16 @@ export default function App() {
                 </div>
             )}
 
-            {/* Global CSS Inject to ensure Select Dropdowns match the Theme */}
+            {/* Global CSS Inject to ensure Select Dropdowns & Theme Tokens match active JSON Theme */}
             <style>{`
         select {
-          background-color: ${theme === 'dark' ? '#1f2937' : theme === 'pastelBlue' ? '#e2e8f0' : theme === 'pastelPink' ? '#ffe4e6' : theme === 'pastelGreen' ? '#d1fae5' : '#ffffff'} !important;
-          color: ${theme === 'dark' ? '#f3f4f6' : '#111827'} !important;
+          background-color: ${activeColors.bgSurface} !important;
+          color: ${activeColors.textPrimary} !important;
+          border-color: ${activeColors.border} !important;
         }
         select option {
-          background-color: ${theme === 'dark' ? '#111827' : '#ffffff'} !important;
-          color: ${theme === 'dark' ? '#f3f4f6' : '#111827'} !important;
+          background-color: ${activeColors.bgSecondary} !important;
+          color: ${activeColors.textPrimary} !important;
         }
         @media print {
           body * { visibility: hidden; }
@@ -399,22 +586,24 @@ export default function App() {
 }
 
 const TopBar = ({ sidebarOpen, setSidebarOpen }) => {
-    const { goBack, goForward, historyIndex, historyLength, navigate, theme } = useContext(AppContext);
-    const isDark = theme === 'dark';
+    const { goBack, goForward, historyIndex, historyLength, navigate, colors } = useContext(AppContext);
     return (
-        <header className={`flex items-center justify-between p-4 border-b ${isDark ? 'border-gray-800' : 'border-gray-200'}`}>
+        <header
+            style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border, color: colors.textPrimary }}
+            className="flex items-center justify-between p-4 border-b transition-colors"
+        >
             <div className="flex items-center gap-4">
-                <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 hover:bg-black/10 dark:hover:bg-white/10 rounded-lg transition-colors">
+                <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 hover:opacity-80 rounded-lg transition-colors">
                     <Menu size={20} />
                 </button>
                 <div className="flex items-center gap-2">
-                    <button onClick={goBack} disabled={historyIndex === 0} className="p-2 disabled:opacity-30 hover:bg-black/10 dark:hover:bg-white/10 rounded-lg transition-colors">
+                    <button onClick={goBack} disabled={historyIndex === 0} className="p-2 disabled:opacity-30 hover:opacity-80 rounded-lg transition-colors">
                         <ChevronLeft size={20} />
                     </button>
-                    <button onClick={goForward} disabled={historyIndex === historyLength - 1} className="p-2 disabled:opacity-30 hover:bg-black/10 dark:hover:bg-white/10 rounded-lg transition-colors">
+                    <button onClick={goForward} disabled={historyIndex === historyLength - 1} className="p-2 disabled:opacity-30 hover:opacity-80 rounded-lg transition-colors">
                         <ChevronRight size={20} />
                     </button>
-                    <button onClick={() => navigate('home')} className="p-2 hover:bg-black/10 dark:hover:bg-white/10 rounded-lg transition-colors">
+                    <button onClick={() => navigate('home')} className="p-2 hover:opacity-80 rounded-lg transition-colors">
                         <Home size={20} />
                     </button>
                 </div>
@@ -424,24 +613,32 @@ const TopBar = ({ sidebarOpen, setSidebarOpen }) => {
 };
 
 const Sidebar = ({ isOpen }) => {
-    const { t, theme, setTheme, lang, setLang, defaultUnit, setDefaultUnit, navigate, currentPage } = useContext(AppContext);
-    const isDark = theme === 'dark';
+    const { t, theme, setTheme, themes, colors, lang, setLang, defaultUnit, setDefaultUnit, navigate, currentPage } = useContext(AppContext);
 
     if (!isOpen) return null;
 
-    const navItem = (path, icon, label) => (
-        <button
-            onClick={() => navigate(path)}
-            className={`w-full flex items-center gap-3 p-3 rounded-lg text-left transition-colors
-        ${currentPage.path === path ? (isDark ? 'bg-white/10 text-white' : 'bg-black/10') : 'hover:bg-black/5 dark:hover:bg-white/5 text-inherit opacity-85'}`}
-        >
-            {icon} <span className="font-medium">{label}</span>
-        </button>
-    );
+    const navItem = (path, icon, label) => {
+        const isActive = currentPage.path === path;
+        return (
+            <button
+                onClick={() => navigate(path)}
+                style={{
+                    backgroundColor: isActive ? colors.bgHover : 'transparent',
+                    color: isActive ? colors.accent : colors.textPrimary
+                }}
+                className="w-full flex items-center gap-3 p-3 rounded-lg text-left transition-colors opacity-95 hover:opacity-100"
+            >
+                {icon} <span className="font-medium">{label}</span>
+            </button>
+        );
+    };
 
     return (
-        <div className={`w-64 flex flex-col border-r ${isDark ? 'border-gray-800 bg-gray-950' : 'border-gray-200 bg-white'}`}>
-            <div className="p-6 font-bold text-xl tracking-wider text-blue-600 dark:text-blue-400">BAR BOOK</div>
+        <div
+            style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border, color: colors.textPrimary }}
+            className="w-64 flex flex-col border-r transition-colors"
+        >
+            <div style={{ color: colors.accent }} className="p-6 font-bold text-xl tracking-wider">BAR BOOK</div>
 
             <nav className="flex-1 px-4 space-y-2 overflow-y-auto">
                 {navItem('home', <Home size={18}/>, t('home'))}
@@ -452,24 +649,32 @@ const Sidebar = ({ isOpen }) => {
                 {navItem('equipment', <Wrench size={18}/>, t('equipment'))}
             </nav>
 
-            <div className={`p-4 border-t ${isDark ? 'border-gray-800' : 'border-gray-200'} space-y-4`}>
+            <div style={{ borderColor: colors.border }} className="p-4 border-t space-y-4">
                 <div className="flex items-center gap-2 text-sm opacity-85">
                     <Settings size={16} /> <span className="font-semibold">{t('settings')}</span>
                 </div>
 
                 {/* Standardeinheit Toggle Option */}
                 <div>
-                    <label className="text-xs opacity-70 block mb-1">{t('defaultUnit')}</label>
-                    <div className="flex rounded-md p-0.5 bg-gray-100 dark:bg-gray-800">
+                    <label style={{ color: colors.textSecondary }} className="text-xs block mb-1">{t('defaultUnit')}</label>
+                    <div style={{ backgroundColor: colors.bgPrimary, borderColor: colors.border }} className="flex rounded-md p-0.5 border">
                         <button
                             onClick={() => setDefaultUnit('ml')}
-                            className={`flex-1 py-1 text-xs font-semibold rounded ${defaultUnit === 'ml' ? 'bg-white dark:bg-gray-700 shadow text-blue-600 dark:text-blue-400' : 'opacity-65'}`}
+                            style={{
+                                backgroundColor: defaultUnit === 'ml' ? colors.bgSurface : 'transparent',
+                                color: defaultUnit === 'ml' ? colors.accent : colors.textSecondary
+                            }}
+                            className={`flex-1 py-1 text-xs font-semibold rounded transition-colors ${defaultUnit === 'ml' ? 'shadow' : ''}`}
                         >
                             ml
                         </button>
                         <button
                             onClick={() => setDefaultUnit('oz')}
-                            className={`flex-1 py-1 text-xs font-semibold rounded ${defaultUnit === 'oz' ? 'bg-white dark:bg-gray-700 shadow text-blue-600 dark:text-blue-400' : 'opacity-65'}`}
+                            style={{
+                                backgroundColor: defaultUnit === 'oz' ? colors.bgSurface : 'transparent',
+                                color: defaultUnit === 'oz' ? colors.accent : colors.textSecondary
+                            }}
+                            className={`flex-1 py-1 text-xs font-semibold rounded transition-colors ${defaultUnit === 'oz' ? 'shadow' : ''}`}
                         >
                             oz
                         </button>
@@ -477,18 +682,18 @@ const Sidebar = ({ isOpen }) => {
                 </div>
 
                 <div>
-                    <label className="text-xs opacity-70 block mb-1">{t('theme')}</label>
-                    <select value={theme} onChange={e => setTheme(e.target.value)} className="w-full p-2 text-sm rounded border border-gray-300 dark:border-gray-700">
-                        <option value="light">{t('light')}</option>
-                        <option value="dark">{t('dark')}</option>
-                        <option value="pastelBlue">{t('pastelBlue')}</option>
-                        <option value="pastelPink">{t('pastelPink')}</option>
-                        <option value="pastelGreen">{t('pastelGreen')}</option>
+                    <label style={{ color: colors.textSecondary }} className="text-xs block mb-1">{t('theme')}</label>
+                    <select value={theme} onChange={e => setTheme(e.target.value)} style={{ borderColor: colors.border }} className="w-full p-2 text-sm rounded border">
+                        {Object.keys(themes || {}).map(themeName => (
+                            <option key={themeName} value={themeName}>
+                                {themeName}
+                            </option>
+                        ))}
                     </select>
                 </div>
                 <div>
-                    <label className="text-xs opacity-70 block mb-1">{t('language')}</label>
-                    <select value={lang} onChange={e => setLang(e.target.value)} className="w-full p-2 text-sm rounded border border-gray-300 dark:border-gray-700">
+                    <label style={{ color: colors.textSecondary }} className="text-xs block mb-1">{t('language')}</label>
+                    <select value={lang} onChange={e => setLang(e.target.value)} style={{ borderColor: colors.border }} className="w-full p-2 text-sm rounded border">
                         <option value="de">Deutsch</option>
                         <option value="en">English</option>
                     </select>
@@ -513,7 +718,7 @@ const PageRouter = () => {
 };
 
 const ImageUploader = ({ label, value, onChange }) => {
-    const { t } = useContext(AppContext);
+    const { t, colors } = useContext(AppContext);
     const handleFile = (e) => {
         const file = e.target.files[0];
         if (file) {
@@ -527,16 +732,20 @@ const ImageUploader = ({ label, value, onChange }) => {
 
     return (
         <div className="mb-4">
-            <label className="block text-sm mb-1 opacity-80">{label}</label>
+            <label style={{ color: colors.textSecondary }} className="block text-sm mb-1">{label}</label>
             <div className="flex gap-2 items-center">
                 <input
                     type="text"
                     value={value && value.startsWith('data:') ? 'Lokal geladenes Bild' : value}
                     onChange={e => onChange(e.target.value)}
                     placeholder="https://..."
-                    className="flex-1 p-2 rounded border bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-gray-300 dark:border-gray-700 focus:outline-none"
+                    style={{ backgroundColor: colors.bgSurface, color: colors.textPrimary, borderColor: colors.border }}
+                    className="flex-1 p-2 rounded border focus:outline-none"
                 />
-                <label className="cursor-pointer px-3 py-2 bg-gray-200 dark:bg-gray-700 rounded hover:bg-gray-300 dark:hover:bg-gray-600 text-sm font-semibold transition-all shrink-0">
+                <label
+                    style={{ backgroundColor: colors.bgHover, color: colors.textPrimary, borderColor: colors.border }}
+                    className="cursor-pointer px-3 py-2 rounded border text-sm font-semibold transition-all shrink-0 hover:opacity-90"
+                >
                     {t('imageUpload')}
                     <input type="file" accept="image/*" onChange={handleFile} className="hidden" />
                 </label>
@@ -547,15 +756,29 @@ const ImageUploader = ({ label, value, onChange }) => {
 
 // --- SHARED UI COMPONENTS ---
 const Button = ({ children, onClick, variant = 'primary', icon: Icon, className = '', disabled=false }) => {
-    const { theme } = useContext(AppContext);
+    const { colors } = useContext(AppContext);
     const base = "px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-all disabled:opacity-50 select-none shadow-sm";
-    let vClass = "";
-    if (variant === 'primary') vClass = "bg-blue-600 text-white hover:bg-blue-700 hover:shadow-md";
-    if (variant === 'danger') vClass = "bg-red-500 text-white hover:bg-red-600 hover:shadow-md";
-    if (variant === 'ghost') vClass = "hover:bg-black/10 dark:hover:bg-white/10";
+
+    let variantStyle = {};
+    let hoverClass = "";
+    if (variant === 'primary') {
+        variantStyle = { backgroundColor: colors.accent, color: '#ffffff' };
+        hoverClass = "hover:opacity-90 hover:shadow-md";
+    } else if (variant === 'danger') {
+        variantStyle = { backgroundColor: colors.danger, color: '#ffffff' };
+        hoverClass = "hover:opacity-90 hover:shadow-md";
+    } else if (variant === 'ghost') {
+        variantStyle = { backgroundColor: 'transparent', color: colors.textPrimary };
+        hoverClass = "hover:opacity-80";
+    }
 
     return (
-        <button onClick={onClick} className={`${base} ${vClass} ${className}`} disabled={disabled}>
+        <button
+            onClick={onClick}
+            style={variantStyle}
+            className={`${base} ${hoverClass} ${className}`}
+            disabled={disabled}
+        >
             {Icon && <Icon size={16} />}
             {children}
         </button>
@@ -563,30 +786,39 @@ const Button = ({ children, onClick, variant = 'primary', icon: Icon, className 
 };
 
 const Input = ({ label, value, onChange, type = "text", placeholder = "", multiline = false, min, step }) => {
-    const { theme } = useContext(AppContext);
-    const isDark = theme === 'dark';
-    const c = `w-full p-2 rounded border focus:outline-none focus:ring-2 focus:ring-blue-500 ${isDark ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-300'}`;
+    const { colors } = useContext(AppContext);
+    const c = "w-full p-2 rounded border focus:outline-none transition-colors";
+    const inputStyle = {
+        backgroundColor: colors.bgSurface,
+        borderColor: colors.border,
+        color: colors.textPrimary
+    };
     return (
         <div className="mb-4">
-            {label && <label className="block text-sm mb-1 opacity-80">{label}</label>}
+            {label && <label style={{ color: colors.textSecondary }} className="block text-sm mb-1">{label}</label>}
             {multiline ? (
-                <textarea value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className={c} rows={3} />
+                <textarea value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} style={inputStyle} className={c} rows={3} />
             ) : (
-                <input type={type} min={min} step={step} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className={c} />
+                <input type={type} min={min} step={step} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} style={inputStyle} className={c} />
             )}
         </div>
     );
 };
 
 const Modal = ({ title, onClose, children }) => {
-    const { theme } = useContext(AppContext);
-    const isDark = theme === 'dark';
+    const { colors } = useContext(AppContext);
     return (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-            <div className={`w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl shadow-2xl flex flex-col ${isDark ? 'bg-gray-900 border border-gray-800 animate-in zoom-in-95' : 'bg-white animate-in zoom-in-95'}`}>
-                <div className={`p-4 border-b flex justify-between items-center sticky top-0 z-10 ${isDark ? 'border-gray-800 bg-gray-900/90' : 'border-gray-200 bg-white/90'}`}>
+            <div
+                style={{ backgroundColor: colors.bgSurface, color: colors.textPrimary, borderColor: colors.border }}
+                className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl shadow-2xl flex flex-col border animate-in zoom-in-95"
+            >
+                <div
+                    style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border }}
+                    className="p-4 border-b flex justify-between items-center sticky top-0 z-10"
+                >
                     <h2 className="text-lg font-bold">{title}</h2>
-                    <button onClick={onClose} className="p-1 hover:bg-black/10 dark:hover:bg-white/10 rounded-full transition-colors"><X size={20}/></button>
+                    <button onClick={onClose} className="p-1 hover:opacity-80 rounded-full transition-colors"><X size={20}/></button>
                 </div>
                 <div className="p-6 flex-1">
                     {children}
@@ -597,40 +829,47 @@ const Modal = ({ title, onClose, children }) => {
 };
 
 const ListItem = ({ title, subtitle, image, icon, onEdit, onDelete, rightElement }) => {
-    const { theme } = useContext(AppContext);
-    const isDark = theme === 'dark';
+    const { colors } = useContext(AppContext);
     return (
-        <div className={`flex items-center p-4 mb-2 rounded-lg border group transition-all ${isDark ? 'bg-gray-800/50 border-gray-700 hover:bg-gray-800' : 'bg-white border-gray-200 hover:bg-gray-50 shadow-sm'}`}>
-            <div className="w-12 h-12 rounded bg-black/10 dark:bg-white/10 flex items-center justify-center overflow-hidden shrink-0">
-                {image ? <img src={image} alt="" className="w-full h-full object-cover"/> : (icon ? getIconComponent(icon, {size: 24}) : <ImageIcon size={24} className="opacity-50"/>)}
+        <div
+            style={{ backgroundColor: colors.bgSurface, borderColor: colors.border, color: colors.textPrimary }}
+            className="flex items-center p-4 mb-2 rounded-lg border group transition-all shadow-sm"
+        >
+            <div style={{ backgroundColor: colors.bgHover }} className="w-12 h-12 rounded flex items-center justify-center overflow-hidden shrink-0">
+                {image ? <img src={image} alt="" className="w-full h-full object-cover"/> : (icon ? getIconComponent(icon, {size: 24, style: { color: colors.accent }}) : <ImageIcon size={24} className="opacity-50"/>)}
             </div>
             <div className="ml-4 flex-1">
                 <h4 className="font-semibold">{title}</h4>
-                {subtitle && <p className="text-sm opacity-75">{subtitle}</p>}
+                {subtitle && <p style={{ color: colors.textSecondary }} className="text-sm">{subtitle}</p>}
             </div>
             <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                 {rightElement}
-                {onEdit && <button onClick={onEdit} className="p-2 hover:bg-black/10 dark:hover:bg-white/10 rounded text-blue-500"><Edit size={18}/></button>}
-                {onDelete && <button onClick={onDelete} className="p-2 hover:bg-black/10 dark:hover:bg-white/10 rounded text-red-500"><Trash2 size={18}/></button>}
+                {onEdit && <button onClick={onEdit} style={{ color: colors.accent }} className="p-2 hover:opacity-80 rounded"><Edit size={18}/></button>}
+                {onDelete && <button onClick={onDelete} style={{ color: colors.danger }} className="p-2 hover:opacity-80 rounded"><Trash2 size={18}/></button>}
             </div>
         </div>
     );
 };
 
 const DrinkCard = ({ drink, onEdit, onDelete, rightElement, hasWarning = false, warningTooltip = '' }) => {
-    const { labelColors, t } = useContext(AppContext);
+    const { labelColors, t, colors } = useContext(AppContext);
     const calculatedAbv = parseFloat(drink.calculatedAbv) || 0;
     const isAlcoholfrei = calculatedAbv === 0;
 
     return (
-        <div className={`flex items-center justify-between p-4 mb-2 rounded-xl border bg-white dark:bg-gray-800/60 group transition-all shadow-sm ${
-            hasWarning
-                ? 'border-red-500 dark:border-red-500 ring-1 ring-red-500/40'
-                : 'border-gray-200 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-400'
-        }`}>
+        <div
+            style={{
+                backgroundColor: colors.bgSurface,
+                color: colors.textPrimary,
+                borderColor: hasWarning ? colors.danger : colors.border
+            }}
+            className={`flex items-center justify-between p-4 mb-2 rounded-xl border group transition-all shadow-sm ${
+                hasWarning ? 'ring-1' : ''
+            }`}
+        >
             <div className="flex-1">
-                <h3 className="text-xl font-bold tracking-tight text-gray-900 dark:text-gray-50">{drink.name}</h3>
-                <p className="text-sm font-semibold opacity-75 mt-1 text-blue-600 dark:text-blue-400">
+                <h3 className="text-xl font-bold tracking-tight">{drink.name}</h3>
+                <p style={{ color: colors.accent }} className="text-sm font-semibold mt-1">
                     {isAlcoholfrei ? t('nonAlcoholic') : `${calculatedAbv}% ABV`}
                 </p>
             </div>
@@ -639,7 +878,7 @@ const DrinkCard = ({ drink, onEdit, onDelete, rightElement, hasWarning = false, 
                     {drink.labels?.map(lbl => (
                         <span
                             key={lbl}
-                            style={{ backgroundColor: labelColors[lbl] || '#aaa' }}
+                            style={{ backgroundColor: labelColors[lbl] || colors.accent }}
                             className="px-2.5 py-1 rounded-full text-[11px] font-bold text-white uppercase tracking-wider"
                         >
               {lbl}
@@ -650,23 +889,24 @@ const DrinkCard = ({ drink, onEdit, onDelete, rightElement, hasWarning = false, 
                     {hasWarning && (
                         <span
                             title={warningTooltip}
-                            className="inline-flex items-center justify-center text-red-500 cursor-help"
+                            style={{ color: colors.danger }}
+                            className="inline-flex items-center justify-center cursor-help"
                         >
                             <AlertTriangle size={20} />
                         </span>
                     )}
                     <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                         {rightElement}
-                    {onEdit && (
-                        <button onClick={onEdit} className="p-1.5 hover:bg-black/5 dark:hover:bg-white/5 rounded text-blue-500 transition-all">
-                            <Edit size={16}/>
-                        </button>
-                    )}
-                    {onDelete && (
-                        <button onClick={onDelete} className="p-1.5 hover:bg-black/5 dark:hover:bg-white/5 rounded text-red-500 transition-all">
-                            <Trash2 size={16}/>
-                        </button>
-                    )}
+                        {onEdit && (
+                            <button onClick={onEdit} style={{ color: colors.accent }} className="p-1.5 hover:opacity-80 rounded transition-all">
+                                <Edit size={16}/>
+                            </button>
+                        )}
+                        {onDelete && (
+                            <button onClick={onDelete} style={{ color: colors.danger }} className="p-1.5 hover:opacity-80 rounded transition-all">
+                                <Trash2 size={16}/>
+                            </button>
+                        )}
                     </div>
                 </div>
             </div>
@@ -675,12 +915,15 @@ const DrinkCard = ({ drink, onEdit, onDelete, rightElement, hasWarning = false, 
 };
 
 const HomeView = () => {
-    const { t, navigate, theme } = useContext(AppContext);
-    const isDark = theme === 'dark';
+    const { t, navigate, colors } = useContext(AppContext);
 
     const Panel = ({ title, icon: Icon, path }) => (
-        <button onClick={() => navigate(path)} className={`p-8 rounded-2xl flex flex-col items-center justify-center gap-4 transition-all hover:scale-105 shadow-lg border border-transparent hover:border-blue-500/20 ${isDark ? 'bg-gray-800 hover:bg-gray-750' : 'bg-white hover:bg-gray-50'}`}>
-            <Icon size={48} className="text-blue-500 dark:text-blue-400" />
+        <button
+            onClick={() => navigate(path)}
+            style={{ backgroundColor: colors.bgSurface, color: colors.textPrimary, borderColor: colors.border }}
+            className="p-8 rounded-2xl flex flex-col items-center justify-center gap-4 transition-all hover:scale-105 shadow-lg border"
+        >
+            <Icon size={48} style={{ color: colors.accent }} />
             <h2 className="text-xl font-bold tracking-wide">{title}</h2>
         </button>
     );
@@ -689,7 +932,7 @@ const HomeView = () => {
         <div className="max-w-5xl mx-auto">
             <h1 className="text-3xl font-bold mb-8 text-center sm:text-left">{t('home')}</h1>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <Panel title={t('bars')} icon={Wine} path="bars" />
+                <Panel title={t('bars')} icon={BookOpenText} path="bars" />
                 <Panel title={t('drinks')} icon={Wine} path="drinks" />
                 <Panel title={t('ingredients')} icon={ListChecks} path="ingredients" />
                 <Panel title={t('glasses')} icon={GlassWater} path="glasses" />
@@ -831,7 +1074,7 @@ const GlassesView = () => {
 };
 
 const NestedView = ({ type }) => {
-    const { t, categories, setCategories, ingredients, setIngredients, drinks, setDrinks, glasses, labelColors, setLabelColors, defaultUnit, setCustomConfirm } = useContext(AppContext);
+    const { t, categories, setCategories, ingredients, setIngredients, drinks, setDrinks, glasses, labelColors, setLabelColors, defaultUnit, setCustomConfirm, colors } = useContext(AppContext);
     const [currentFolderId, setCurrentFolderId] = useState(null);
 
     const cats = categories[type] || [];
@@ -1041,8 +1284,8 @@ const NestedView = ({ type }) => {
             </div>
 
             {/* Replaced breadcrumbs to use specialized Section Title & Icons */}
-            <div className="flex items-center gap-2 mb-6 text-sm opacity-80 overflow-x-auto pb-2 select-none">
-                <button onClick={() => setCurrentFolderId(null)} className="hover:underline flex items-center gap-1 font-semibold text-blue-500">
+            <div className="flex items-center gap-2 mb-6 text-sm opacity-90 overflow-x-auto pb-2 select-none">
+                <button onClick={() => setCurrentFolderId(null)} style={{ color: colors.accent }} className="hover:underline flex items-center gap-1 font-semibold">
                     {type === 'ingredients' ? <ListChecks size={14}/> : <Wine size={14}/>} {t(type)}
                 </button>
                 {breadcrumbs.map(b => (
@@ -1059,12 +1302,17 @@ const NestedView = ({ type }) => {
             {currentCats.length > 0 && (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
                     {currentCats.map(c => (
-                        <div key={c.id} className="relative group p-4 rounded-xl border border-gray-200 dark:border-gray-750 hover:border-blue-500 cursor-pointer flex flex-col items-center gap-2 transition-all shadow-sm" onClick={() => setCurrentFolderId(c.id)}>
-                            {c.icon ? getIconComponent(c.icon, {size: 32, className: "opacity-80 text-blue-500"}) : <Folder size={32} className="opacity-80 text-blue-500"/>}
+                        <div
+                            key={c.id}
+                            style={{ backgroundColor: colors.bgSurface, borderColor: colors.border, color: colors.textPrimary }}
+                            className="relative group p-4 rounded-xl border cursor-pointer flex flex-col items-center gap-2 transition-all shadow-sm hover:opacity-95"
+                            onClick={() => setCurrentFolderId(c.id)}
+                        >
+                            {c.icon ? getIconComponent(c.icon, {size: 32, style: { color: colors.accent }}) : <Folder size={32} style={{ color: colors.accent }}/>}
                             <span className="font-semibold text-center break-words w-full text-sm">{c.name}</span>
                             <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 flex gap-1 transition-all" onClick={e => e.stopPropagation()}>
-                                <button onClick={() => { setEditingCat(c); setCatForm({name: c.name, icon: c.icon}); setCatError(''); setCatModalOpen(true); }} className="p-1 hover:bg-black/5 dark:hover:bg-white/5 rounded"><Edit size={14} className="text-blue-500"/></button>
-                                <button onClick={() => deleteCategory(c.id)} className="p-1 hover:bg-black/5 dark:hover:bg-white/5 rounded text-red-500"><Trash2 size={14}/></button>
+                                <button onClick={() => { setEditingCat(c); setCatForm({name: c.name, icon: c.icon}); setCatError(''); setCatModalOpen(true); }} style={{ color: colors.accent }} className="p-1 hover:opacity-80 rounded"><Edit size={14}/></button>
+                                <button onClick={() => deleteCategory(c.id)} style={{ color: colors.danger }} className="p-1 hover:opacity-80 rounded"><Trash2 size={14}/></button>
                             </div>
                         </div>
                     ))}
@@ -1105,9 +1353,9 @@ const NestedView = ({ type }) => {
             {catModalOpen && (
                 <Modal title={editingCat ? t('edit') : t('add')} onClose={() => { setCatError(''); setCatModalOpen(false); }}>
                     <Input label={`${t('name')} *`} value={catForm.name} onChange={v => { setCatForm({...catForm, name: v}); if (catError) setCatError(''); }} />
-                    {catError && <p className="text-red-500 text-xs -mt-2 mb-4 font-medium">{catError}</p>}
+                    {catError && <p style={{ color: colors.danger }} className="text-xs -mt-2 mb-4 font-medium">{catError}</p>}
                     <div className="mb-4">
-                        <label className="block text-sm mb-1 opacity-80">{t('icon')}</label>
+                        <label style={{ color: colors.textSecondary }} className="block text-sm mb-1">{t('icon')}</label>
                         <div className="flex flex-wrap gap-2">
                             {ICON_OPTIONS.map(ico => {
                                 const isSelected = catForm.icon === ico;
@@ -1115,7 +1363,12 @@ const NestedView = ({ type }) => {
                                     <button
                                         key={ico}
                                         onClick={() => setCatForm({...catForm, icon: isSelected ? '' : ico})}
-                                        className={`p-2 rounded-lg border transition-all ${isSelected ? 'bg-blue-600 text-white border-blue-600 scale-110 shadow-lg' : 'border-gray-300 dark:border-gray-700 hover:bg-black/5 dark:hover:bg-white/5'}`}
+                                        style={{
+                                            backgroundColor: isSelected ? colors.accent : colors.bgSurface,
+                                            color: isSelected ? '#ffffff' : colors.textPrimary,
+                                            borderColor: isSelected ? colors.accent : colors.border
+                                        }}
+                                        className={`p-2 rounded-lg border transition-all ${isSelected ? 'scale-110 shadow-lg' : 'hover:opacity-80'}`}
                                     >
                                         {getIconComponent(ico, {size: 20})}
                                     </button>
@@ -1149,9 +1402,9 @@ const NestedView = ({ type }) => {
 
                             {/* Switch für Maßeinheit (flüssig / fest) */}
                             <div className="mb-4">
-                                <label className="block text-sm mb-1 opacity-80 font-bold">{t('unitType')} *</label>
+                                <label style={{ color: colors.textSecondary }} className="block text-sm mb-1 font-bold">{t('unitType')} *</label>
                                 <div className="flex items-center gap-3 mt-1">
-                                    <span className={`text-sm font-semibold ${ingForm.unitType !== 'fest' ? 'text-blue-600 dark:text-blue-400' : 'opacity-50'}`}>
+                                    <span style={{ color: ingForm.unitType !== 'fest' ? colors.accent : colors.textSecondary }} className="text-sm font-semibold">
                                         {t('liquid')}
                                     </span>
                                     <button
@@ -1164,9 +1417,8 @@ const NestedView = ({ type }) => {
                                                 abv: nextType === 'fest' ? null : (ingForm.abv ?? 0)
                                             });
                                         }}
-                                        className={`relative shrink-0 h-6 w-11 p-0 rounded-full transition-colors focus:outline-none ${
-                                            ingForm.unitType === 'fest' ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-700'
-                                        }`}
+                                        style={{ backgroundColor: ingForm.unitType === 'fest' ? colors.accent : colors.bgHover }}
+                                        className="relative shrink-0 h-6 w-11 p-0 rounded-full transition-colors focus:outline-none"
                                     >
                                         <span
                                             className={`absolute top-1 left-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${
@@ -1174,7 +1426,7 @@ const NestedView = ({ type }) => {
                                             }`}
                                         />
                                     </button>
-                                    <span className={`text-sm font-semibold ${ingForm.unitType === 'fest' ? 'text-blue-600 dark:text-blue-400' : 'opacity-50'}`}>
+                                    <span style={{ color: ingForm.unitType === 'fest' ? colors.accent : colors.textSecondary }} className="text-sm font-semibold">
                                         {t('solid')}
                                     </span>
                                 </div>
@@ -1184,8 +1436,8 @@ const NestedView = ({ type }) => {
                             <ImageUploader label={t('image')} value={ingForm.image} onChange={v => setIngForm({...ingForm, image: v})} />
 
                             <div className="mb-4">
-                                <label className="block text-sm mb-1 opacity-80">{t('category')}</label>
-                                <select value={ingForm.categoryId || ''} onChange={e => setIngForm({...ingForm, categoryId: e.target.value || null})} className="w-full p-2 rounded border border-gray-300 dark:border-gray-700">
+                                <label style={{ color: colors.textSecondary }} className="block text-sm mb-1">{t('category')}</label>
+                                <select value={ingForm.categoryId || ''} onChange={e => setIngForm({...ingForm, categoryId: e.target.value || null})} style={{ borderColor: colors.border }} className="w-full p-2 rounded border">
                                     <option value="">{t('root')}</option>
                                     {cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                                 </select>
@@ -1198,16 +1450,16 @@ const NestedView = ({ type }) => {
                             <ImageUploader label={t('image')} value={drinkForm.image} onChange={v => setDrinkForm({...drinkForm, image: v})} />
 
                             <div className="mb-4">
-                                <label className="block text-sm mb-1 opacity-80">{t('category')}</label>
-                                <select value={drinkForm.categoryId || ''} onChange={e => setDrinkForm({...drinkForm, categoryId: e.target.value || null})} className="w-full p-2 rounded border border-gray-300 dark:border-gray-700">
+                                <label style={{ color: colors.textSecondary }} className="block text-sm mb-1">{t('category')}</label>
+                                <select value={drinkForm.categoryId || ''} onChange={e => setDrinkForm({...drinkForm, categoryId: e.target.value || null})} style={{ borderColor: colors.border }} className="w-full p-2 rounded border">
                                     <option value="">{t('root')}</option>
                                     {cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                                 </select>
                             </div>
 
                             <div className="mb-4">
-                                <label className="block text-sm mb-1 opacity-80">{t('glass')}</label>
-                                <select value={drinkForm.glassId || ''} onChange={e => setDrinkForm({...drinkForm, glassId: e.target.value})} className="w-full p-2 rounded border border-gray-300 dark:border-gray-700">
+                                <label style={{ color: colors.textSecondary }} className="block text-sm mb-1">{t('glass')}</label>
+                                <select value={drinkForm.glassId || ''} onChange={e => setDrinkForm({...drinkForm, glassId: e.target.value})} style={{ borderColor: colors.border }} className="w-full p-2 rounded border">
                                     <option value="">-- {t('glass')} --</option>
                                     {glasses.map(g => <option key={g.id} value={g.id}>{g.name} ({formatCapacity(g.capacity, defaultUnit)})</option>)}
                                 </select>
@@ -1215,16 +1467,23 @@ const NestedView = ({ type }) => {
 
                             {/* Labels section */}
                             <div>
-                                <label className="block text-sm mb-1 opacity-80 font-bold">{t('labels')}</label>
+                                <label style={{ color: colors.textSecondary }} className="block text-sm mb-1 font-bold">{t('labels')}</label>
                                 <div className="flex flex-wrap gap-2 mb-2">
                                     {drinkForm.labels.map(lbl => (
-                                        <span key={lbl} style={{backgroundColor: labelColors[lbl] || '#aaa'}} className="px-2.5 py-1 rounded-full text-xs text-white font-semibold flex items-center gap-1 shadow-sm select-none">
+                                        <span key={lbl} style={{backgroundColor: labelColors[lbl] || colors.accent}} className="px-2.5 py-1 rounded-full text-xs text-white font-semibold flex items-center gap-1 shadow-sm select-none">
                         {lbl} <X size={12} className="cursor-pointer bg-black/20 hover:bg-black/40 rounded-full" onClick={() => removeLabel(lbl)}/>
                       </span>
                                     ))}
                                 </div>
                                 <form onSubmit={addLabel} className="flex gap-2">
-                                    <input list="label-suggestions" value={newLabel} onChange={e => setNewLabel(e.target.value)} placeholder={t('addLabel')} className="flex-1 p-2 rounded border bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-gray-300 dark:border-gray-700 focus:outline-none"/>
+                                    <input
+                                        list="label-suggestions"
+                                        value={newLabel}
+                                        onChange={e => setNewLabel(e.target.value)}
+                                        placeholder={t('addLabel')}
+                                        style={{ backgroundColor: colors.bgSurface, color: colors.textPrimary, borderColor: colors.border }}
+                                        className="flex-1 p-2 rounded border focus:outline-none"
+                                    />
                                     <datalist id="label-suggestions">
                                         {Object.keys(labelColors).map(l => <option key={l} value={l} />)}
                                     </datalist>
@@ -1234,7 +1493,7 @@ const NestedView = ({ type }) => {
 
                             {/* Ingredients list */}
                             <div>
-                                <label className="block text-sm mb-1 opacity-80 font-bold">{t('ingredients')}</label>
+                                <label style={{ color: colors.textSecondary }} className="block text-sm mb-1 font-bold">{t('ingredients')}</label>
                                 {drinkForm.ingredients.map((ingReq, idx) => {
                                     const selectedIng = ingredients.find(i => i.id === ingReq.ingredientId);
                                     const isFest = selectedIng?.unitType === 'fest';
@@ -1256,7 +1515,8 @@ const NestedView = ({ type }) => {
                                                     };
                                                     setDrinkForm({...drinkForm, ingredients: newIngs});
                                                 }}
-                                                className="flex-1 p-2 rounded border border-gray-300 dark:border-gray-700"
+                                                style={{ borderColor: colors.border }}
+                                                className="flex-1 p-2 rounded border"
                                             >
                                                 <option value="">-- Zutat --</option>
                                                 {[...ingredients].sort((a,b)=>a.name.localeCompare(b.name)).map(i => (
@@ -1286,7 +1546,8 @@ const NestedView = ({ type }) => {
                                                             setDrinkForm({...drinkForm, ingredients: newIngs});
                                                         }
                                                     }}
-                                                    className="w-24 p-2 rounded border bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-gray-300 dark:border-gray-700"
+                                                    style={{ backgroundColor: colors.bgSurface, color: colors.textPrimary, borderColor: colors.border }}
+                                                    className="w-24 p-2 rounded border"
                                                 />
                                             ) : (
                                                 <input
@@ -1306,11 +1567,15 @@ const NestedView = ({ type }) => {
                                                         newIngs[idx] = { ...newIngs[idx], amount: parsedVal, unit: defaultUnit };
                                                         setDrinkForm({...drinkForm, ingredients: newIngs});
                                                     }}
-                                                    className="w-24 p-2 rounded border bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-gray-300 dark:border-gray-700"
+                                                    style={{ backgroundColor: colors.bgSurface, color: colors.textPrimary, borderColor: colors.border }}
+                                                    className="w-24 p-2 rounded border"
                                                 />
                                             )}
 
-                                            <span className="w-16 text-center text-sm font-semibold p-2 rounded border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800/70 select-none">
+                                            <span
+                                                style={{ backgroundColor: colors.bgHover, color: colors.textPrimary, borderColor: colors.border }}
+                                                className="w-16 text-center text-sm font-semibold p-2 rounded border select-none"
+                                            >
                                                 {currentUnit}
                                             </span>
 
@@ -1320,7 +1585,8 @@ const NestedView = ({ type }) => {
                                                     newIngs.splice(idx, 1);
                                                     setDrinkForm({...drinkForm, ingredients: newIngs});
                                                 }}
-                                                className="text-red-500 p-2 hover:bg-black/5 rounded"
+                                                style={{ color: colors.danger }}
+                                                className="p-2 hover:opacity-80 rounded"
                                             >
                                                 <Trash2 size={18}/>
                                             </button>
@@ -1350,7 +1616,7 @@ const NestedView = ({ type }) => {
 
                             {/* Predefined Preparation Steps */}
                             <div>
-                                <label className="block text-sm mb-1 opacity-80 font-bold">{t('steps')} *</label>
+                                <label style={{ color: colors.textSecondary }} className="block text-sm mb-1 font-bold">{t('steps')} *</label>
                                 <div className="space-y-2 mb-4">
                                     {drinkForm.preparationSteps?.map((step, idx) => {
                                         const selectedReq = drinkForm.ingredients.find(r => r.ingredientId === step.config?.ingredientId);
@@ -1363,10 +1629,17 @@ const NestedView = ({ type }) => {
                                                 onDragStart={(e) => onDragStart(e, idx)}
                                                 onDragOver={(e) => onDragOver(e, idx)}
                                                 onDragEnd={onDragEnd}
-                                                className={`p-3 border rounded-lg flex flex-col gap-2 cursor-move bg-gray-50 dark:bg-gray-800/70 border-gray-300 dark:border-gray-700 ${draggedStepIdx === idx ? 'opacity-50 border-blue-500' : ''}`}
+                                                style={{
+                                                    backgroundColor: colors.bgSecondary,
+                                                    borderColor: draggedStepIdx === idx ? colors.accent : colors.border
+                                                }}
+                                                className={`p-3 border rounded-lg flex flex-col gap-2 cursor-move ${draggedStepIdx === idx ? 'opacity-50' : ''}`}
                                             >
                                                 <div className="flex justify-between items-center select-none">
-                                                    <span className="font-bold text-xs tracking-wide bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 px-2 py-0.5 rounded">
+                                                    <span
+                                                        style={{ backgroundColor: colors.bgHover, color: colors.accent }}
+                                                        className="font-bold text-xs tracking-wide px-2 py-0.5 rounded"
+                                                    >
                                                         {step.type}
                                                     </span>
                                                     <button
@@ -1375,7 +1648,8 @@ const NestedView = ({ type }) => {
                                                             newSteps.splice(idx, 1);
                                                             setDrinkForm({...drinkForm, preparationSteps: newSteps});
                                                         }}
-                                                        className="text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 p-1 rounded"
+                                                        style={{ color: colors.danger }}
+                                                        className="hover:opacity-80 p-1 rounded"
                                                     >
                                                         <Trash2 size={16}/>
                                                     </button>
@@ -1389,7 +1663,8 @@ const NestedView = ({ type }) => {
                                                             newSteps[idx].config = { ingredientId: e.target.value };
                                                             setDrinkForm({...drinkForm, preparationSteps: newSteps});
                                                         }}
-                                                        className="flex-1 p-1.5 rounded border border-gray-300 dark:border-gray-700 text-xs"
+                                                        style={{ borderColor: colors.border }}
+                                                        className="flex-1 p-1.5 rounded border text-xs"
                                                     >
                                                         <option value="">-- Zutat auswählen --</option>
                                                         {drinkForm.ingredients.map(ingReq => {
@@ -1400,7 +1675,7 @@ const NestedView = ({ type }) => {
                                                         })}
                                                     </select>
                                                     {selectedReq && (
-                                                        <span className="text-xs opacity-70 whitespace-nowrap">
+                                                        <span style={{ color: colors.textSecondary }} className="text-xs whitespace-nowrap">
                                                             ({selectedReq.amount} {stepUnit})
                                                         </span>
                                                     )}
@@ -1411,7 +1686,7 @@ const NestedView = ({ type }) => {
                                 </div>
 
                                 <div className="flex gap-2">
-                                    <select id="newStepPredefinedSelect" className="flex-1 p-2 rounded border border-gray-300 dark:border-gray-700">
+                                    <select id="newStepPredefinedSelect" style={{ borderColor: colors.border }} className="flex-1 p-2 rounded border">
                                         <option value="">-- Schritt hinzufügen --</option>
                                         <option value="SHAKE">SHAKE</option>
                                         <option value="STIR">STIR</option>
@@ -1468,7 +1743,7 @@ const NestedView = ({ type }) => {
 };
 
 const BarsView = () => {
-    const { t, bars, setBars, navigate, setCustomConfirm } = useContext(AppContext);
+    const { t, bars, setBars, navigate, setCustomConfirm, colors } = useContext(AppContext);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingBar, setEditingBar] = useState(null);
     const [form, setForm] = useState({ name: '', icon: 'Wine' });
@@ -1511,14 +1786,19 @@ const BarsView = () => {
             {bars.length === 0 && <p className="opacity-50 text-center py-8">{t('empty')}</p>}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {bars.map(bar => (
-                    <div key={bar.id} onClick={() => navigate('barDetail', { id: bar.id })} className="p-6 rounded-xl border border-gray-200 dark:border-gray-750 hover:border-blue-500 cursor-pointer flex flex-col gap-4 shadow-sm transition-all group relative">
+                    <div
+                        key={bar.id}
+                        onClick={() => navigate('barDetail', { id: bar.id })}
+                        style={{ backgroundColor: colors.bgSurface, borderColor: colors.border, color: colors.textPrimary }}
+                        className="p-6 rounded-xl border cursor-pointer flex flex-col gap-4 shadow-sm transition-all group relative hover:opacity-95"
+                    >
                         <div className="flex items-center gap-2">
-                            {getIconComponent(bar.icon || 'Wine', { size: 32, className: "text-blue-500" })}
+                            {getIconComponent(bar.icon || 'Wine', { size: 32, style: { color: colors.accent } })}
                             <h3 className="text-xl font-bold">{bar.name}</h3>
                         </div>
                         <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 flex gap-2 transition-opacity" onClick={e => e.stopPropagation()}>
-                            <button onClick={() => openModal(bar)} className="p-1.5 hover:bg-black/5 dark:hover:bg-white/5 rounded text-blue-500"><Edit size={16}/></button>
-                            <button onClick={() => handleDelete(bar.id)} className="p-1.5 hover:bg-black/5 dark:hover:bg-white/5 rounded text-red-500"><Trash2 size={16}/></button>
+                            <button onClick={() => openModal(bar)} style={{ color: colors.accent }} className="p-1.5 hover:opacity-80 rounded"><Edit size={16}/></button>
+                            <button onClick={() => handleDelete(bar.id)} style={{ color: colors.danger }} className="p-1.5 hover:opacity-80 rounded"><Trash2 size={16}/></button>
                         </div>
                     </div>
                 ))}
@@ -1528,7 +1808,7 @@ const BarsView = () => {
                 <Modal title={editingBar ? t('edit') : t('add')} onClose={() => setIsModalOpen(false)}>
                     <Input label={`${t('name')} *`} value={form.name} onChange={v => setForm({...form, name: v})} />
                     <div className="mb-4">
-                        <label className="block text-sm mb-1 opacity-80">{t('icon')}</label>
+                        <label style={{ color: colors.textSecondary }} className="block text-sm mb-1">{t('icon')}</label>
                         <div className="flex flex-wrap gap-2">
                             {ICON_OPTIONS.map(ico => {
                                 const isSelected = form.icon === ico;
@@ -1536,7 +1816,12 @@ const BarsView = () => {
                                     <button
                                         key={ico}
                                         onClick={() => setForm({...form, icon: isSelected ? '' : ico})}
-                                        className={`p-2 rounded-lg border transition-all ${isSelected ? 'bg-blue-600 text-white border-blue-600 scale-110 shadow-lg' : 'border-gray-300 dark:border-gray-700 hover:bg-black/5 dark:hover:bg-white/5'}`}
+                                        style={{
+                                            backgroundColor: isSelected ? colors.accent : colors.bgSurface,
+                                            color: isSelected ? '#ffffff' : colors.textPrimary,
+                                            borderColor: isSelected ? colors.accent : colors.border
+                                        }}
+                                        className={`p-2 rounded-lg border transition-all ${isSelected ? 'scale-110 shadow-lg' : 'hover:opacity-80'}`}
                                     >
                                         {getIconComponent(ico, {size: 20})}
                                     </button>
@@ -1555,9 +1840,8 @@ const BarsView = () => {
 };
 
 const BarDetailView = ({ barId }) => {
-    const { t, bars, setBars, ingredients, equipment, glasses, drinks, theme, defaultUnit, labelColors } = useContext(AppContext);
+    const { t, bars, setBars, ingredients, equipment, glasses, drinks, colors, defaultUnit, labelColors } = useContext(AppContext);
     const bar = bars.find(b => b.id === barId);
-    const isDark = theme === 'dark';
 
     const [activeTab, setActiveTab] = useState('inventory');
     const [exportModalOpen, setExportModalOpen] = useState(false);
@@ -1616,15 +1900,23 @@ const BarDetailView = ({ barId }) => {
 
             {/* Modern Centered Tab optik navigation */}
             <div className="flex justify-center mb-6">
-                <div className="inline-flex rounded-lg p-1 bg-gray-100 dark:bg-gray-800 w-full max-w-md shadow-inner select-none">
+                <div style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border }} className="inline-flex rounded-lg p-1 border w-full max-w-md shadow-inner select-none">
                     <button
-                        className={`flex-1 py-2 px-4 rounded-md text-center font-bold text-sm transition-all ${activeTab === 'inventory' ? 'bg-white dark:bg-gray-700 text-blue-600 dark:text-blue-400 shadow' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'}`}
+                        style={{
+                            backgroundColor: activeTab === 'inventory' ? colors.bgSurface : 'transparent',
+                            color: activeTab === 'inventory' ? colors.accent : colors.textSecondary
+                        }}
+                        className={`flex-1 py-2 px-4 rounded-md text-center font-bold text-sm transition-all ${activeTab === 'inventory' ? 'shadow' : ''}`}
                         onClick={() => setActiveTab('inventory')}
                     >
                         {t('barInventory')}
                     </button>
                     <button
-                        className={`flex-1 py-2 px-4 rounded-md text-center font-bold text-sm transition-all ${activeTab === 'drinks' ? 'bg-white dark:bg-gray-700 text-blue-600 dark:text-blue-400 shadow' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'}`}
+                        style={{
+                            backgroundColor: activeTab === 'drinks' ? colors.bgSurface : 'transparent',
+                            color: activeTab === 'drinks' ? colors.accent : colors.textSecondary
+                        }}
+                        className={`flex-1 py-2 px-4 rounded-md text-center font-bold text-sm transition-all ${activeTab === 'drinks' ? 'shadow' : ''}`}
                         onClick={() => setActiveTab('drinks')}
                     >
                         {t('drinks')}
@@ -1636,46 +1928,46 @@ const BarDetailView = ({ barId }) => {
                 {activeTab === 'inventory' && (
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         {/* Zutaten Panel */}
-                        <div className={`p-4 rounded-xl border ${isDark ? 'border-gray-800 bg-gray-900/60' : 'border-gray-200 bg-white shadow-sm'}`}>
+                        <div style={{ backgroundColor: colors.bgSurface, borderColor: colors.border }} className="p-4 rounded-xl border shadow-sm">
                             <div className="flex justify-between items-center mb-4">
-                                <h2 className="text-lg font-bold flex items-center gap-2 text-blue-500"><ListChecks size={18}/> {t('ingredients')}</h2>
+                                <h2 style={{ color: colors.accent }} className="text-lg font-bold flex items-center gap-2"><ListChecks size={18}/> {t('ingredients')}</h2>
                                 <Button variant="ghost" onClick={() => { setInvModal({open: true, type: 'ingredients'}); setSearchQ(''); }} className="p-1 rounded-full"><Plus size={16}/></Button>
                             </div>
                             <div className="space-y-2 max-h-[400px] overflow-y-auto">
                                 {(bar.ingredientIds || []).map(id => {
                                     const ing = ingredients.find(i => i.id === id);
                                     if(!ing) return null;
-                                    return <div key={id} className="p-2 bg-black/5 dark:bg-white/5 border border-transparent dark:border-gray-800 rounded-lg flex justify-between items-center text-sm font-semibold">{ing.name} <button onClick={()=>toggleInventory('ingredients', id)} className="text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 p-1 rounded"><Trash2 size={14}/></button></div>
+                                    return <div key={id} style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border }} className="p-2 border rounded-lg flex justify-between items-center text-sm font-semibold">{ing.name} <button onClick={()=>toggleInventory('ingredients', id)} style={{ color: colors.danger }} className="hover:opacity-80 p-1 rounded"><Trash2 size={14}/></button></div>
                                 })}
                             </div>
                         </div>
 
                         {/* Ausrüstung Panel */}
-                        <div className={`p-4 rounded-xl border ${isDark ? 'border-gray-800 bg-gray-900/60' : 'border-gray-200 bg-white shadow-sm'}`}>
+                        <div style={{ backgroundColor: colors.bgSurface, borderColor: colors.border }} className="p-4 rounded-xl border shadow-sm">
                             <div className="flex justify-between items-center mb-4">
-                                <h2 className="text-lg font-bold flex items-center gap-2 text-blue-500"><Wrench size={18}/> {t('equipment')}</h2>
+                                <h2 style={{ color: colors.accent }} className="text-lg font-bold flex items-center gap-2"><Wrench size={18}/> {t('equipment')}</h2>
                                 <Button variant="ghost" onClick={() => { setInvModal({open: true, type: 'equipment'}); setSearchQ(''); }} className="p-1 rounded-full"><Plus size={16}/></Button>
                             </div>
                             <div className="space-y-2 max-h-[400px] overflow-y-auto">
                                 {(bar.equipmentIds || []).map(id => {
                                     const eq = equipment.find(i => i.id === id);
                                     if(!eq) return null;
-                                    return <div key={id} className="p-2 bg-black/5 dark:bg-white/5 border border-transparent dark:border-gray-800 rounded-lg flex justify-between items-center text-sm font-semibold">{eq.name} <button onClick={()=>toggleInventory('equipment', id)} className="text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 p-1 rounded"><Trash2 size={14}/></button></div>
+                                    return <div key={id} style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border }} className="p-2 border rounded-lg flex justify-between items-center text-sm font-semibold">{eq.name} <button onClick={()=>toggleInventory('equipment', id)} style={{ color: colors.danger }} className="hover:opacity-80 p-1 rounded"><Trash2 size={14}/></button></div>
                                 })}
                             </div>
                         </div>
 
                         {/* Gläser Panel (Added to Bar Sektion) */}
-                        <div className={`p-4 rounded-xl border ${isDark ? 'border-gray-800 bg-gray-900/60' : 'border-gray-200 bg-white shadow-sm'}`}>
+                        <div style={{ backgroundColor: colors.bgSurface, borderColor: colors.border }} className="p-4 rounded-xl border shadow-sm">
                             <div className="flex justify-between items-center mb-4">
-                                <h2 className="text-lg font-bold flex items-center gap-2 text-blue-500"><GlassWater size={18}/> {t('glasses')}</h2>
+                                <h2 style={{ color: colors.accent }} className="text-lg font-bold flex items-center gap-2"><GlassWater size={18}/> {t('glasses')}</h2>
                                 <Button variant="ghost" onClick={() => { setInvModal({open: true, type: 'glasses'}); setSearchQ(''); }} className="p-1 rounded-full"><Plus size={16}/></Button>
                             </div>
                             <div className="space-y-2 max-h-[400px] overflow-y-auto">
                                 {(bar.glassIds || []).map(id => {
                                     const gl = glasses.find(g => g.id === id);
                                     if(!gl) return null;
-                                    return <div key={id} className="p-2 bg-black/5 dark:bg-white/5 border border-transparent dark:border-gray-800 rounded-lg flex justify-between items-center text-sm font-semibold">{gl.name} <button onClick={()=>toggleInventory('glasses', id)} className="text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 p-1 rounded"><Trash2 size={14}/></button></div>
+                                    return <div key={id} style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border }} className="p-2 border rounded-lg flex justify-between items-center text-sm font-semibold">{gl.name} <button onClick={()=>toggleInventory('glasses', id)} style={{ color: colors.danger }} className="hover:opacity-80 p-1 rounded"><Trash2 size={14}/></button></div>
                                 })}
                             </div>
                         </div>
@@ -1773,17 +2065,25 @@ const BarDetailView = ({ barId }) => {
 
                         {/* Tab selector for orientation */}
                         <div className="mb-4">
-                            <label className="block text-sm mb-1 opacity-80 font-bold">{t('orientation')}</label>
-                            <div className="flex rounded-lg p-0.5 bg-gray-100 dark:bg-gray-800">
+                            <label style={{ color: colors.textSecondary }} className="block text-sm mb-1 font-bold">{t('orientation')}</label>
+                            <div style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border }} className="flex rounded-lg p-0.5 border">
                                 <button
                                     onClick={() => setPdfOrientation('portrait')}
-                                    className={`flex-1 py-1.5 text-xs font-semibold rounded ${pdfOrientation === 'portrait' ? 'bg-white dark:bg-gray-700 shadow text-blue-600 dark:text-blue-400' : 'opacity-65'}`}
+                                    style={{
+                                        backgroundColor: pdfOrientation === 'portrait' ? colors.bgSurface : 'transparent',
+                                        color: pdfOrientation === 'portrait' ? colors.accent : colors.textSecondary
+                                    }}
+                                    className={`flex-1 py-1.5 text-xs font-semibold rounded transition-colors ${pdfOrientation === 'portrait' ? 'shadow' : ''}`}
                                 >
                                     {t('portrait')}
                                 </button>
                                 <button
                                     onClick={() => setPdfOrientation('landscape')}
-                                    className={`flex-1 py-1.5 text-xs font-semibold rounded ${pdfOrientation === 'landscape' ? 'bg-white dark:bg-gray-700 shadow text-blue-600 dark:text-blue-400' : 'opacity-65'}`}
+                                    style={{
+                                        backgroundColor: pdfOrientation === 'landscape' ? colors.bgSurface : 'transparent',
+                                        color: pdfOrientation === 'landscape' ? colors.accent : colors.textSecondary
+                                    }}
+                                    className={`flex-1 py-1.5 text-xs font-semibold rounded transition-colors ${pdfOrientation === 'landscape' ? 'shadow' : ''}`}
                                 >
                                     {t('landscape')}
                                 </button>
@@ -1791,25 +2091,33 @@ const BarDetailView = ({ barId }) => {
                         </div>
 
                         {exportType === 'drinks' && (
-                            <div className="p-4 border rounded-xl border-gray-300 dark:border-gray-700 space-y-4">
+                            <div style={{ borderColor: colors.border }} className="p-4 border rounded-xl space-y-4">
 
                                 {/* Replaced single-choice with Tab-Optik Selection */}
-                                <div className="flex rounded-lg p-0.5 bg-gray-100 dark:bg-gray-800">
+                                <div style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border }} className="flex rounded-lg p-0.5 border">
                                     <button
                                         onClick={()=>setExportOptions({...exportOptions, menuType: 'bar'})}
-                                        className={`flex-1 py-1.5 text-xs font-semibold rounded ${exportOptions.menuType === 'bar' ? 'bg-white dark:bg-gray-700 shadow text-blue-600 dark:text-blue-400' : 'opacity-65'}`}
+                                        style={{
+                                            backgroundColor: exportOptions.menuType === 'bar' ? colors.bgSurface : 'transparent',
+                                            color: exportOptions.menuType === 'bar' ? colors.accent : colors.textSecondary
+                                        }}
+                                        className={`flex-1 py-1.5 text-xs font-semibold rounded transition-colors ${exportOptions.menuType === 'bar' ? 'shadow' : ''}`}
                                     >
                                         {t('barMenu')}
                                     </button>
                                     <button
                                         onClick={()=>setExportOptions({...exportOptions, menuType: 'prep'})}
-                                        className={`flex-1 py-1.5 text-xs font-semibold rounded ${exportOptions.menuType === 'prep' ? 'bg-white dark:bg-gray-700 shadow text-blue-600 dark:text-blue-400' : 'opacity-65'}`}
+                                        style={{
+                                            backgroundColor: exportOptions.menuType === 'prep' ? colors.bgSurface : 'transparent',
+                                            color: exportOptions.menuType === 'prep' ? colors.accent : colors.textSecondary
+                                        }}
+                                        className={`flex-1 py-1.5 text-xs font-semibold rounded transition-colors ${exportOptions.menuType === 'prep' ? 'shadow' : ''}`}
                                     >
                                         {t('prepMenu')}
                                     </button>
                                 </div>
 
-                                <hr className="my-2 border-gray-500/20" />
+                                <hr style={{ borderColor: colors.border }} className="my-2" />
 
                                 {/* Customized Checked boxes styled matching app colors & themes */}
                                 <div className="grid grid-cols-2 gap-2">
@@ -1823,20 +2131,29 @@ const BarDetailView = ({ barId }) => {
                                             { key: 'showImage', label: t('showImage') },
                                             { key: 'showIngredients', label: t('showIngredients') }
                                         ] : [])
-                                    ].map(opt => (
-                                        <label key={opt.key} className="flex items-center gap-3 cursor-pointer p-2 rounded hover:bg-black/5 dark:hover:bg-white/5 transition-all">
-                                            <input
-                                                type="checkbox"
-                                                checked={exportOptions[opt.key]}
-                                                onChange={e=>setExportOptions({...exportOptions, [opt.key]: e.target.checked})}
-                                                className="sr-only peer"
-                                            />
-                                            <div className="w-5 h-5 border-2 border-gray-400 rounded flex items-center justify-center peer-checked:bg-blue-600 peer-checked:border-blue-600 transition-all shrink-0">
-                                                <Check size={14} className="text-white hidden peer-checked:block" />
-                                            </div>
-                                            <span className="text-xs font-semibold select-none">{opt.label}</span>
-                                        </label>
-                                    ))}
+                                    ].map(opt => {
+                                        const checked = Boolean(exportOptions[opt.key]);
+                                        return (
+                                            <label key={opt.key} className="flex items-center gap-3 cursor-pointer p-2 rounded hover:opacity-85 transition-all">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={checked}
+                                                    onChange={e=>setExportOptions({...exportOptions, [opt.key]: e.target.checked})}
+                                                    className="sr-only"
+                                                />
+                                                <div
+                                                    style={{
+                                                        backgroundColor: checked ? colors.accent : 'transparent',
+                                                        borderColor: checked ? colors.accent : colors.border
+                                                    }}
+                                                    className="w-5 h-5 border-2 rounded flex items-center justify-center transition-all shrink-0"
+                                                >
+                                                    {checked && <Check size={14} className="text-white" />}
+                                                </div>
+                                                <span className="text-xs font-semibold select-none">{opt.label}</span>
+                                            </label>
+                                        );
+                                    })}
                                 </div>
                             </div>
                         )}
