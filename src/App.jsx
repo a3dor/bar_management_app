@@ -504,7 +504,7 @@ export default function App() {
                             <button
                                 type="button"
                                 onClick={() => invoke('minimize_window').catch(console.error)}
-                                style={{ color: activeColors.textSecondary }}
+                                style={{ color: activeColors.textSecondary, fontSize: 2, }}
                                 className="h-9 w-10 rounded-md flex items-center justify-center hover:opacity-80 transition-opacity"
                                 title="Minimieren"
                             >
@@ -513,7 +513,7 @@ export default function App() {
                             <button
                                 type="button"
                                 onClick={() => invoke('toggle_maximize_window').catch(console.error)}
-                                style={{ color: activeColors.textSecondary }}
+                                style={{ color: activeColors.textSecondary, fontSize: 2, }}
                                 className="h-9 w-10 rounded-md flex items-center justify-center hover:opacity-80 transition-opacity"
                                 title="Maximieren"
                             >
@@ -522,7 +522,7 @@ export default function App() {
                             <button
                                 type="button"
                                 onClick={() => invoke('quit_app').catch(() => window.close())}
-                                style={{ backgroundColor: activeColors.danger, color: '#ffffff' }}
+                                style={{ backgroundColor: activeColors.danger, color: '#ffffff', fontSize: 2, }}
                                 className="h-9 w-10 rounded-md flex items-center justify-center hover:opacity-90 transition-opacity ml-1"
                                 title={t('quit')}
                             >
@@ -549,13 +549,14 @@ export default function App() {
                     style={{
                         backgroundColor: activeColors.accent,
                         color: '#ffffff',
-                        borderColor: activeColors.border
+                        borderColor: activeColors.border,
+                        fontSize: 11,
                     }}
                     title={isFullscreen ? 'Fenstermodus' : 'Vollbild'}
                     aria-label={isFullscreen ? 'Fenstermodus' : 'Vollbild'}
                     className="fixed bottom-6 right-6 z-40 w-12 h-12 rounded-full border shadow-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-transform"
                 >
-                    {isFullscreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
+                    {isFullscreen ? <Minimize2 size={50} /> : <Maximize2 size={50} />}
                 </button>
             </div>
 
@@ -720,7 +721,7 @@ const Sidebar = ({ isOpen }) => {
                     <button
                         type="button"
                         onClick={() => invoke('quit_app').catch(() => window.close())}
-                        style={{ backgroundColor: colors.danger, color: '#ffffff' }}
+                        style={{ backgroundColor: colors.danger, color: '#ffffff', fontSize: 15, }}
                         className="w-full py-2 px-3 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity shadow-sm"
                     >
                         <X size={16} />
