@@ -201,7 +201,65 @@ impl Calculator {
     }
 
     fn validate(&self) -> Result<(), CalculatorError> {
-        todo!()
+        if self.non_alcoholic_visitors > self.total_visitors {
+            return Err(
+                CalculatorError::InvalidVisitorCount
+            );
+        }
+
+        if !self.duration_hours.is_finite()
+            || self.duration_hours <= 0.0
+        {
+            return Err(CalculatorError::InvalidDuration);
+        }
+
+        if !self.drinks_per_person_hour.is_finite()
+            || self.drinks_per_person_hour < 0.0
+        {
+            return Err(CalculatorError::InvalidConsumptionRate);
+        }
+
+        if !self.buffer.is_finite() || self.buffer < 0.0 {
+            return Err(CalculatorError::InvalidBuffer);
+        }
+
+        if !self.peak_amplitude.is_finite()
+            || self.peak_amplitude < 0.0
+        {
+            return Err(CalculatorError::InvalidPeakAmplitude);
+        }
+
+        for drink in &self.drinks {
+            if !drink.popularity_score.is_finite()
+                || drink.popularity_score < 0.0
+            {
+                return Err(
+                    CalculatorError::InvalidPopularity
+                );
+            }
+
+            if !drink.abv.is_finite()
+                || !(0.0..=1.0).contains(&drink.abv)
+            {
+                return Err(CalculatorError::InvalidAbv);
+            }
+
+            for quantity in drink.ingredients.values() {
+                if !quantity.is_finite() || *quantity < 0.0 {
+                    return Err(
+                        CalculatorError::InvalidIngredientQuantity
+                    );
+                }
+            }
+        }
+
+        if self.total_visitors > 0
+            && self.drinks.is_empty()
+        {
+            return Err(CalculatorError::NoEligibleDrinks);
+        }
+
+        Ok(())
     }
 }
 
