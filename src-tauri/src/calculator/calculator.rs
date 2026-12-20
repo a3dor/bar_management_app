@@ -34,17 +34,76 @@ impl Calculator {
     }
 
     pub fn run(&self) -> Result<HashMap<String, f64>, CalculatorError> {
-        todo!()
+        self.validate()?;
+
+        if self.total_visitors == 0 {
+            return Ok(HashMap::new());
+        }
+
+        // Calculate expected drinks per person over the event.
+        let drinks_per_person =
+            self.calculate_expected_drinks_per_person();
+
+        let alcoholic_visitors =
+            self.total_visitors - self.non_alcoholic_visitors;
+
+        let mut ingredient_totals: HashMap<String, f64> =
+            HashMap::new();
+
+        // Group 1: Visitors who may consume alcoholic drinks.
+        if alcoholic_visitors > 0 {
+            let total_drinks =
+                alcoholic_visitors as f64 * drinks_per_person;
+
+            self.distribute_drinks(
+                total_drinks,
+                &self.drinks,
+                &mut ingredient_totals,
+            )?;
+        }
+
+        // Group 2: Visitors who exclusively consume
+        // non-alcoholic drinks.
+        if self.non_alcoholic_visitors > 0 {
+            let non_alcoholic_drinks: Vec<&CalculatorDrink> =
+                self.drinks
+                    .iter()
+                    .filter(|drink| drink.abv == 0.0)
+                    .collect();
+
+            if non_alcoholic_drinks.is_empty() {
+                return Err(
+                    CalculatorError::NoNonAlcoholicDrinks
+                );
+            }
+
+            let total_drinks =
+                self.non_alcoholic_visitors as f64
+                    * drinks_per_person;
+
+            self.distribute_drinks_by_reference(
+                total_drinks,
+                &non_alcoholic_drinks,
+                &mut ingredient_totals,
+            )?;
+        }
+
+        // Apply buffer to the final ingredient quantities.
+        if self.buffer > 0.0 {
+            let multiplier = 1.0 + self.buffer;
+
+            for quantity in ingredient_totals.values_mut() {
+                *quantity *= multiplier;
+            }
+        }
+
+        Ok(ingredient_totals)
     }
+
     fn calculate_expected_drinks_per_person(&self) -> f64 {
         todo!()
     }
 
-    // --------------------------------------------------
-    // Drink distribution
-    // --------------------------------------------------
-
-    /// Distributes drinks among a group of visitors.
     fn distribute_drinks(
         &self,
         total_drinks: f64,
@@ -54,8 +113,6 @@ impl Calculator {
         todo!()
     }
 
-    /// Distributes a given number of drinks based on
-    /// their popularity scores.
     fn distribute_drinks_by_reference(
         &self,
         total_drinks: f64,
@@ -64,10 +121,6 @@ impl Calculator {
     ) -> Result<(), CalculatorError> {
         todo!()
     }
-
-    // --------------------------------------------------
-    // Validation
-    // --------------------------------------------------
 
     fn validate(&self) -> Result<(), CalculatorError> {
         todo!()
