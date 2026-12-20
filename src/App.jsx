@@ -4,7 +4,7 @@ import {
     Home, ChevronLeft, ChevronRight, Settings, Menu, Plus, Trash2, Edit,
     Wine, Beer, GlassWater, ListChecks, Wrench, AlertTriangle,
     Download, X, Folder, File, BookOpenText, Check, Image as ImageIcon,
-    Maximize2, Minimize2, Minus, Square
+    Maximize2, Minimize2, Minus, Calculator
 } from 'lucide-react';
 
 const translations = {
@@ -663,6 +663,7 @@ const Sidebar = ({ isOpen }) => {
             <nav className="flex-1 px-4 space-y-2 overflow-y-auto">
                 {navItem('home', <Home size={18}/>, t('home'))}
                 {navItem('bars', <Wine size={18}/>, t('bars'))}
+                {navItem('eventCalculator', <Calculator size={18}/>, t('eventCalculator'))}
                 {navItem('drinks', <Wine size={18}/>, t('drinks'))}
                 {navItem('ingredients', <ListChecks size={18}/>, t('ingredients'))}
                 {navItem('glasses', <GlassWater size={18}/>, t('glasses'))}
