@@ -78,7 +78,17 @@ const translations = {
         portrait: "Hochformat (Portrait)",
         landscape: "Querformat (Landscape)",
         orientation: "Ausrichtung",
-        quit: "Beenden"
+        quit: "Beenden",
+        eventCalculator: "Event-Rechner",
+        selectBar: "Bar auswählen",
+        calculate: "Berechnen",
+        results: "Ergebnisse (Zutaten in Litern)",
+        totalVisitors: "Gesamtbesucher (total_visitors)",
+        nonAlcoholicVisitors: "Alkoholfreie Besucher (non_alcoholic_visitors)",
+        durationHours: "Dauer in Stunden (duration_hours)",
+        drinksPerPersonHour: "Drinks pro Person / Stunde (drinks_per_person_hour)",
+        bufferLabel: "Puffer als Dezimalzahl (buffer)",
+        peakAmplitudeLabel: "Peak-Amplitude (peak_amplitude)"
     },
     en: {
         home: "Home",
@@ -150,7 +160,17 @@ const translations = {
         portrait: "Portrait",
         landscape: "Landscape",
         orientation: "Orientation",
-        quit: "Quit"
+        quit: "Quit",
+        eventCalculator: "Event Calculator",
+        selectBar: "Select Bar",
+        calculate: "Calculate",
+        results: "Results (Ingredients in Liters)",
+        totalVisitors: "Total visitors (total_visitors)",
+        nonAlcoholicVisitors: "Non-alcoholic visitors (non_alcoholic_visitors)",
+        durationHours: "Duration in hours (duration_hours)",
+        drinksPerPersonHour: "Drinks per person / hour (drinks_per_person_hour)",
+        bufferLabel: "Buffer as decimal (buffer)",
+        peakAmplitudeLabel: "Peak amplitude (peak_amplitude)"
     }
 };
 
