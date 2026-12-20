@@ -476,24 +476,14 @@ export default function App() {
                 }}
                 className="flex flex-col h-screen w-full font-sans overflow-hidden transition-colors duration-300 relative"
             >
-                {!isFullscreen && (
+                {isFullscreen && (
                     <div
-                        onMouseDown={(e) => {
-                            if (e.buttons === 1 && !e.target.closest('button')) {
-                                invoke('start_window_drag').catch(console.error);
-                            }
-                        }}
-                        onDoubleClick={(e) => {
-                            if (!e.target.closest('button')) {
-                                invoke('toggle_maximize_window').catch(console.error);
-                            }
-                        }}
                         style={{
                             backgroundColor: activeColors.bgSecondary,
                             color: activeColors.textPrimary,
                             borderColor: activeColors.border
                         }}
-                        className="h-12 w-full px-4 border-b flex items-center justify-between select-none shrink-0 cursor-grab active:cursor-grabbing"
+                        className="h-12 w-full px-4 border-b flex items-center justify-between select-none shrink-0"
                     >
                         <div className="flex items-center gap-2.5">
                             <span style={{ backgroundColor: activeColors.accent }} className="w-2.5 h-2.5 rounded-full" />
@@ -509,15 +499,6 @@ export default function App() {
                                 title="Minimieren"
                             >
                                 <Minus size={15} />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => invoke('toggle_maximize_window').catch(console.error)}
-                                style={{ color: activeColors.textSecondary, fontSize: 2, }}
-                                className="h-9 w-10 rounded-md flex items-center justify-center hover:opacity-80 transition-opacity"
-                                title="Maximieren"
-                            >
-                                <Square size={13} />
                             </button>
                             <button
                                 type="button"
@@ -716,17 +697,6 @@ const Sidebar = ({ isOpen }) => {
                         <option value="de">Deutsch</option>
                         <option value="en">English</option>
                     </select>
-                </div>
-                <div>
-                    <button
-                        type="button"
-                        onClick={() => invoke('quit_app').catch(() => window.close())}
-                        style={{ backgroundColor: colors.danger, color: '#ffffff', fontSize: 15, }}
-                        className="w-full py-2 px-3 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity shadow-sm"
-                    >
-                        <X size={16} />
-                        <span>{t('quit')}</span>
-                    </button>
                 </div>
             </div>
         </div>

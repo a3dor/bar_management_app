@@ -18,7 +18,7 @@
         "fullscreen": false,
         "maximizable": true,
         "resizable": true,
-        "decorations": false
+        "decorations": true
       }
     ],
     "security": {
