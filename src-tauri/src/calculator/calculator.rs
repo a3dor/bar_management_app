@@ -147,7 +147,14 @@ impl Calculator {
         drinks: &[CalculatorDrink],
         totals: &mut HashMap<String, f64>,
     ) -> Result<(), CalculatorError> {
-        todo!()
+        let references: Vec<&CalculatorDrink> =
+            drinks.iter().collect();
+
+        self.distribute_drinks_by_reference(
+            total_drinks,
+            &references,
+            totals,
+        )
     }
 
     fn distribute_drinks_by_reference(
@@ -156,7 +163,41 @@ impl Calculator {
         drinks: &[&CalculatorDrink],
         totals: &mut HashMap<String, f64>,
     ) -> Result<(), CalculatorError> {
-        todo!()
+        if drinks.is_empty() {
+            return Err(CalculatorError::NoEligibleDrinks);
+        }
+
+        let total_popularity: f64 = drinks
+            .iter()
+            .map(|drink| drink.popularity_score)
+            .sum();
+
+        if total_popularity <= 0.0 {
+            return Err(CalculatorError::InvalidPopularity);
+        }
+
+        for drink in drinks {
+            let drink_share =
+                drink.popularity_score / total_popularity;
+
+            let expected_servings =
+                total_drinks * drink_share;
+
+            // Ingredient quantities are specified in liters
+            // per serving.
+            for (ingredient, quantity_per_serving)
+            in &drink.ingredients
+            {
+                let total_quantity =
+                    expected_servings * quantity_per_serving;
+
+                *totals
+                    .entry(ingredient.clone())
+                    .or_insert(0.0) += total_quantity;
+            }
+        }
+
+        Ok(())
     }
 
     fn validate(&self) -> Result<(), CalculatorError> {
