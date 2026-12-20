@@ -23,7 +23,8 @@ pub fn run() {
             storage::start_window_drag,
             storage::minimize_window,
             storage::toggle_maximize_window,
-            storage::quit_app
+            storage::quit_app,
+            calculator::run_calculator
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -4,7 +4,7 @@ import {
     Home, ChevronLeft, ChevronRight, Settings, Menu, Plus, Trash2, Edit,
     Wine, Beer, GlassWater, ListChecks, Wrench, AlertTriangle,
     Download, X, Folder, File, BookOpenText, Check, Image as ImageIcon,
-    Maximize2, Minimize2, Minus, Square
+    Maximize2, Minimize2, Minus, Calculator
 } from 'lucide-react';
 
 const translations = {
@@ -78,7 +78,21 @@ const translations = {
         portrait: "Hochformat (Portrait)",
         landscape: "Querformat (Landscape)",
         orientation: "Ausrichtung",
-        quit: "Beenden"
+        quit: "Beenden",
+        eventCalculator: "Event-Rechner",
+        selectBar: "Bar auswählen",
+        calculate: "Berechnen",
+        results: "Ergebnisse (Zutaten in Litern)",
+        totalVisitors: "Gesamtbesucher (total_visitors)",
+        nonAlcoholicVisitors: "Alkoholfreie Besucher (non_alcoholic_visitors)",
+        durationHours: "Dauer in Stunden (duration_hours)",
+        drinksPerPersonHour: "Drinks pro Person / Stunde (drinks_per_person_hour)",
+        bufferLabel: "Puffer (%)",
+        peakAmplitudeLabel: "Peak-Amplitude (%)",
+        peakWidthLabel: "Peak-Breite (%)",
+        peakPositionLabel: "Peak-Zeitpunkt (%)",
+        drinkPopularity: "Popularität der Drinks",
+        advancedSettings: "Erweiterte Einstellungen"
     },
     en: {
         home: "Home",
@@ -150,7 +164,21 @@ const translations = {
         portrait: "Portrait",
         landscape: "Landscape",
         orientation: "Orientation",
-        quit: "Quit"
+        quit: "Quit",
+        eventCalculator: "Event Calculator",
+        selectBar: "Select Bar",
+        calculate: "Calculate",
+        results: "Results (Ingredients in Liters)",
+        totalVisitors: "Total visitors (total_visitors)",
+        nonAlcoholicVisitors: "Non-alcoholic visitors (non_alcoholic_visitors)",
+        durationHours: "Duration in hours (duration_hours)",
+        drinksPerPersonHour: "Drinks per person / hour (drinks_per_person_hour)",
+        bufferLabel: "Buffer (%)",
+        peakAmplitudeLabel: "Peak amplitude (%)",
+        peakWidthLabel: "Peak width (%)",
+        peakPositionLabel: "Peak timing (%)",
+        drinkPopularity: "Drink popularity",
+        advancedSettings: "Advanced Settings"
     }
 };
 
@@ -285,6 +313,7 @@ export default function App() {
     const [drinks, setDrinks] = useState([]);
     const [bars, setBars] = useState([]);
     const [labelColors, setLabelColors] = useState({});
+    const [calculatorState, setCalculatorState] = useState(null);
 
     // Custom alert/confirm modal state (Replaces window.confirm)
     const [customConfirm, setCustomConfirm] = useState({ open: false, title: "", message: "", onConfirm: null });
@@ -330,6 +359,7 @@ export default function App() {
                     if (parsed.drinks) setDrinks(parsed.drinks);
                     if (parsed.bars) setBars(parsed.bars);
                     if (parsed.labelColors) setLabelColors(parsed.labelColors);
+                    if (parsed.calculatorState) setCalculatorState(parsed.calculatorState);
                 } catch (e) {
                     console.error("Fehler beim Parsen der Speicherdaten", e);
                 }
@@ -351,13 +381,13 @@ export default function App() {
 
         const stateToSave = {
             lang, theme, defaultUnit, equipment, glasses,
-            categories, ingredients, drinks, bars, labelColors
+            categories, ingredients, drinks, bars, labelColors, calculatorState
         };
 
         invoke('save_state', { stateJson: JSON.stringify(stateToSave) })
             .catch(console.error);
 
-    }, [lang, theme, defaultUnit, equipment, glasses, categories, ingredients, drinks, bars, labelColors, isLoaded]);
+    }, [lang, theme, defaultUnit, equipment, glasses, categories, ingredients, drinks, bars, labelColors, calculatorState, isLoaded]);
 
     const t = (key) => translations[lang][key] || key;
 
@@ -455,7 +485,7 @@ export default function App() {
         isFullscreen, toggleFullscreen,
         t, navigate, goBack, goForward, currentPage, historyIndex, historyLength: history.length,
         equipment, setEquipment, glasses, setGlasses, categories, setCategories, ingredients, setIngredients, drinks, setDrinks,
-        bars, setBars, labelColors, setLabelColors, defaultUnit, setDefaultUnit: changeDefaultUnit, customConfirm, setCustomConfirm
+        bars, setBars, labelColors, setLabelColors, calculatorState, setCalculatorState, defaultUnit, setDefaultUnit: changeDefaultUnit, customConfirm, setCustomConfirm
     };
 
     return (
@@ -643,6 +673,7 @@ const Sidebar = ({ isOpen }) => {
             <nav className="flex-1 px-4 space-y-2 overflow-y-auto">
                 {navItem('home', <Home size={18}/>, t('home'))}
                 {navItem('bars', <Wine size={18}/>, t('bars'))}
+                {navItem('eventCalculator', <Calculator size={18}/>, t('eventCalculator'))}
                 {navItem('drinks', <Wine size={18}/>, t('drinks'))}
                 {navItem('ingredients', <ListChecks size={18}/>, t('ingredients'))}
                 {navItem('glasses', <GlassWater size={18}/>, t('glasses'))}
@@ -713,6 +744,7 @@ const PageRouter = () => {
         case 'drinks': return <NestedView type="drinks" />;
         case 'bars': return <BarsView />;
         case 'barDetail': return <BarDetailView barId={currentPage.params.id} />;
+        case 'eventCalculator': return <EventCalculatorView initialBarId={currentPage.params?.barId} />;
         default: return <HomeView />;
     }
 };
@@ -937,6 +969,7 @@ const HomeView = () => {
                 <Panel title={t('ingredients')} icon={ListChecks} path="ingredients" />
                 <Panel title={t('glasses')} icon={GlassWater} path="glasses" />
                 <Panel title={t('equipment')} icon={Wrench} path="equipment" />
+                <Panel title={t('eventCalculator')} icon={Calculator} path="eventCalculator" />
             </div>
         </div>
     );
@@ -1840,7 +1873,7 @@ const BarsView = () => {
 };
 
 const BarDetailView = ({ barId }) => {
-    const { t, bars, setBars, ingredients, equipment, glasses, drinks, colors, defaultUnit, labelColors } = useContext(AppContext);
+    const { t, bars, setBars, ingredients, equipment, glasses, drinks, colors, defaultUnit, labelColors, navigate } = useContext(AppContext);
     const bar = bars.find(b => b.id === barId);
 
     const [activeTab, setActiveTab] = useState('inventory');
@@ -1895,7 +1928,10 @@ const BarDetailView = ({ barId }) => {
         <div className="max-w-5xl mx-auto h-full flex flex-col">
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-3xl font-extrabold tracking-tight">{bar.name}</h1>
-                <Button onClick={() => setExportModalOpen(true)} icon={Download}>{t('export')}</Button>
+                <div className="flex items-center gap-2">
+                    <Button onClick={() => navigate('eventCalculator', { barId: bar.id })} icon={Calculator}>{t('eventCalculator')}</Button>
+                    <Button onClick={() => setExportModalOpen(true)} icon={Download}>{t('export')}</Button>
+                </div>
             </div>
 
             {/* Modern Centered Tab optik navigation */}
@@ -2301,6 +2337,340 @@ const BarDetailView = ({ barId }) => {
           }
         }
       `}</style>
+        </div>
+    );
+};
+
+const DEFAULT_CALCULATOR_PARAMS = {
+    total_visitors: 50,
+    non_alcoholic_visitors: 10,
+    duration_hours: 4,
+    drinks_per_person_hour: 1.5,
+    buffer_pct: 10,
+    peak_amplitude_pct: 50,
+    peak_width_pct: 22,
+    peak_position_pct: 55
+};
+
+const EventCalculatorView = ({ initialBarId }) => {
+    const { t, bars, drinks, ingredients, colors, defaultUnit, calculatorState, setCalculatorState } = useContext(AppContext);
+
+    const [selectedBarId, setSelectedBarId] = useState(
+        initialBarId || calculatorState?.selectedBarId || bars[0]?.id || ''
+    );
+    const [advancedMode, setAdvancedMode] = useState(Boolean(calculatorState?.advancedMode));
+    const [params, setParams] = useState(() => ({
+        ...DEFAULT_CALCULATOR_PARAMS,
+        ...(calculatorState?.params || {})
+    }));
+    const [popularityByDrinkId, setPopularityByDrinkId] = useState(
+        () => calculatorState?.popularityByDrinkId || {}
+    );
+    const [results, setResults] = useState(() => calculatorState?.results || null);
+    const [error, setError] = useState('');
+    const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        if (initialBarId) {
+            setSelectedBarId(initialBarId);
+        } else if (!selectedBarId && calculatorState?.selectedBarId) {
+            setSelectedBarId(calculatorState.selectedBarId);
+        } else if (!selectedBarId && bars.length > 0) {
+            setSelectedBarId(bars[0].id);
+        }
+    }, [initialBarId, bars, selectedBarId, calculatorState?.selectedBarId]);
+
+    const selectedBar = bars.find(b => b.id === selectedBarId);
+    const barDrinks = selectedBar
+        ? (selectedBar.drinkIds || []).map(id => drinks.find(d => d.id === id)).filter(Boolean)
+        : [];
+
+    useEffect(() => {
+        setPopularityByDrinkId(prev => {
+            const next = {};
+            barDrinks.forEach(drink => {
+                next[drink.id] = prev[drink.id] !== undefined ? prev[drink.id] : 50;
+            });
+            return next;
+        });
+    }, [selectedBarId, barDrinks.length]);
+
+    useEffect(() => {
+        setCalculatorState({
+            selectedBarId,
+            advancedMode,
+            params,
+            popularityByDrinkId,
+            results
+        });
+    }, [selectedBarId, advancedMode, params, popularityByDrinkId, results, setCalculatorState]);
+
+    const parseIntPct = (raw, min = 0, max = null) => {
+        const cleaned = String(raw ?? '').replace(/[^\d]/g, '');
+        const num = cleaned === '' ? 0 : parseInt(cleaned, 10);
+        const clampedMin = Math.max(min, num);
+        return max !== null ? Math.min(max, clampedMin) : clampedMin;
+    };
+
+    const buildCalculatorDrinks = () =>
+        barDrinks.map(drink => {
+            const ingredientMap = {};
+            (drink.ingredients || []).forEach(ingReq => {
+                const ing = ingredients.find(i => i.id === ingReq.ingredientId);
+                if (!ing || ing.unitType === 'fest') return;
+                const ml = calculateAmountInMl(ingReq.amount, ingReq.unit || defaultUnit);
+                const liters = ml / 1000;
+                if (liters > 0) {
+                    ingredientMap[ing.name] = (ingredientMap[ing.name] || 0) + liters;
+                }
+            });
+
+            const abvPercent = parseFloat(drink.calculatedAbv) || 0;
+            const popPct = advancedMode
+                ? Math.min(100, Math.max(0, parseInt(popularityByDrinkId[drink.id] ?? 50, 10) || 0))
+                : 50;
+            return {
+                name: drink.name,
+                popularity_score: popPct / 100,
+                abv: Math.min(1, Math.max(0, abvPercent / 100)),
+                ingredients: ingredientMap
+            };
+        });
+
+    const handleRun = async () => {
+        setError('');
+        setLoading(true);
+        try {
+            const bufferDecimal = parseIntPct(params.buffer_pct, 0) / 100;
+            const peakAmplitudeDecimal = advancedMode
+                ? parseIntPct(params.peak_amplitude_pct, 0) / 100
+                : 0.5;
+            const peakWidthPct = advancedMode
+                ? parseIntPct(params.peak_width_pct, 0, 100)
+                : 22;
+            const peakPositionPct = advancedMode
+                ? parseIntPct(params.peak_position_pct, 0, 100)
+                : 55;
+            const drinksPerPersonHour = advancedMode
+                ? (parseFloat(params.drinks_per_person_hour) || 0)
+                : 1.5;
+
+            const payload = {
+                totalVisitors: Math.max(0, parseInt(params.total_visitors, 10) || 0),
+                nonAlcoholicVisitors: Math.max(0, parseInt(params.non_alcoholic_visitors, 10) || 0),
+                durationHours: parseFloat(params.duration_hours) || 0,
+                drinksPerPersonHour,
+                buffer: bufferDecimal,
+                peakAmplitude: peakAmplitudeDecimal,
+                peakWidthPct,
+                peakPositionPct,
+                drinks: buildCalculatorDrinks()
+            };
+            const output = await invoke('run_calculator', payload);
+            setResults(output);
+        } catch (err) {
+            setError(typeof err === 'string' ? err : err?.message || String(err));
+            setResults(null);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <div className="max-w-4xl mx-auto space-y-6">
+            <h1 className="text-3xl font-extrabold tracking-tight">{t('eventCalculator')}</h1>
+
+            <div style={{ backgroundColor: colors.bgSurface, borderColor: colors.border }} className="p-6 rounded-2xl border shadow-sm space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div className="flex-1">
+                        <label style={{ color: colors.textSecondary }} className="block text-sm mb-1 font-bold">{t('selectBar')}</label>
+                        <select
+                            value={selectedBarId}
+                            onChange={e => setSelectedBarId(e.target.value)}
+                            style={{ borderColor: colors.border }}
+                            className="w-full p-2 rounded border"
+                        >
+                            <option value="">-- {t('selectBar')} --</option>
+                            {bars.map(b => (
+                                <option key={b.id} value={b.id}>{b.name}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="flex items-center gap-3 pb-1">
+                        <span style={{ color: advancedMode ? colors.accent : colors.textSecondary }} className="text-sm font-bold select-none">
+                            {t('advancedSettings')}
+                        </span>
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={advancedMode}
+                            onClick={() => setAdvancedMode(prev => !prev)}
+                            style={{ backgroundColor: advancedMode ? colors.accent : colors.bgHover }}
+                            className="relative shrink-0 h-6 w-11 p-0 rounded-full transition-colors focus:outline-none"
+                        >
+                            <span
+                                className={`absolute top-1 left-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                                    advancedMode ? 'translate-x-5' : 'translate-x-0'
+                                }`}
+                            />
+                        </button>
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Input
+                        type="number"
+                        min="0"
+                        step="1"
+                        label={t('totalVisitors')}
+                        value={params.total_visitors}
+                        onChange={v => setParams({ ...params, total_visitors: v })}
+                    />
+                    <Input
+                        type="number"
+                        min="0"
+                        step="1"
+                        label={t('nonAlcoholicVisitors')}
+                        value={params.non_alcoholic_visitors}
+                        onChange={v => setParams({ ...params, non_alcoholic_visitors: v })}
+                    />
+                    <Input
+                        type="number"
+                        min="0.1"
+                        step="0.5"
+                        label={t('durationHours')}
+                        value={params.duration_hours}
+                        onChange={v => setParams({ ...params, duration_hours: v })}
+                    />
+                    <Input
+                        type="number"
+                        min="0"
+                        step="1"
+                        label={t('bufferLabel')}
+                        value={params.buffer_pct}
+                        onChange={v => setParams({ ...params, buffer_pct: parseIntPct(v, 0) })}
+                    />
+
+                    {advancedMode && (
+                        <>
+                            <Input
+                                type="number"
+                                min="0"
+                                step="0.1"
+                                label={t('drinksPerPersonHour')}
+                                value={params.drinks_per_person_hour}
+                                onChange={v => setParams({ ...params, drinks_per_person_hour: v })}
+                            />
+                            <Input
+                                type="number"
+                                min="0"
+                                step="1"
+                                label={t('peakAmplitudeLabel')}
+                                value={params.peak_amplitude_pct}
+                                onChange={v => setParams({ ...params, peak_amplitude_pct: parseIntPct(v, 0) })}
+                            />
+                            <Input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="1"
+                                label={t('peakWidthLabel')}
+                                value={params.peak_width_pct}
+                                onChange={v => setParams({ ...params, peak_width_pct: parseIntPct(v, 0, 100) })}
+                            />
+                            <Input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="1"
+                                label={t('peakPositionLabel')}
+                                value={params.peak_position_pct}
+                                onChange={v => setParams({ ...params, peak_position_pct: parseIntPct(v, 0, 100) })}
+                            />
+                        </>
+                    )}
+                </div>
+
+                {advancedMode && (
+                    <div className="w-full">
+                        <label style={{ color: colors.textSecondary }} className="block text-sm mb-2 font-bold">
+                            {t('drinkPopularity')}
+                        </label>
+                        <div
+                            style={{ backgroundColor: colors.bgPrimary, borderColor: colors.border }}
+                            className="w-full max-h-60 overflow-y-auto rounded-xl border divide-y"
+                        >
+                            {barDrinks.length === 0 ? (
+                                <p className="p-4 text-sm opacity-60">{t('empty')}</p>
+                            ) : (
+                                barDrinks.map(drink => {
+                                    const val = popularityByDrinkId[drink.id] ?? 50;
+                                    return (
+                                        <div key={drink.id} className="p-3 flex items-center gap-4">
+                                            <span className="w-40 shrink-0 text-sm font-semibold truncate" title={drink.name}>
+                                                {drink.name}
+                                            </span>
+                                            <input
+                                                type="range"
+                                                min="0"
+                                                max="100"
+                                                step="1"
+                                                value={val}
+                                                onChange={e =>
+                                                    setPopularityByDrinkId(prev => ({
+                                                        ...prev,
+                                                        [drink.id]: Number(e.target.value)
+                                                    }))
+                                                }
+                                                style={{ accentColor: colors.accent }}
+                                                className="flex-1 cursor-pointer"
+                                            />
+                                            <span style={{ color: colors.accent }} className="w-14 text-right text-sm font-bold shrink-0">
+                                                {val}%
+                                            </span>
+                                        </div>
+                                    );
+                                })
+                            )}
+                        </div>
+                    </div>
+                )}
+
+                <div className="flex justify-end">
+                    <Button onClick={handleRun} disabled={loading || !selectedBarId} icon={Calculator}>
+                        {t('calculate')}
+                    </Button>
+                </div>
+            </div>
+
+            {error && (
+                <div style={{ borderColor: colors.danger, color: colors.danger }} className="p-4 rounded-xl border bg-red-500/10 text-sm font-semibold">
+                    {error}
+                </div>
+            )}
+
+            {results && (
+                <div style={{ backgroundColor: colors.bgSurface, borderColor: colors.border }} className="p-6 rounded-2xl border shadow-sm">
+                    <h2 className="text-xl font-bold mb-4">{t('results')}</h2>
+                    {Object.keys(results).length === 0 ? (
+                        <p className="opacity-60 text-sm">{t('empty')}</p>
+                    ) : (
+                        <div className="divide-y" style={{ borderColor: colors.border }}>
+                            {Object.entries(results)
+                                .sort(([a], [b]) => a.localeCompare(b))
+                                .map(([ingredient, liters]) => (
+                                    <div key={ingredient} className="py-2.5 flex justify-between items-center text-sm">
+                                        <span className="font-semibold">{ingredient}</span>
+                                        <span style={{ color: colors.accent }} className="font-bold">
+                                            {Number(liters).toFixed(3)} L
+                                        </span>
+                                    </div>
+                                ))}
+                        </div>
+                    )}
+                </div>
+            )}
         </div>
     );
 };
