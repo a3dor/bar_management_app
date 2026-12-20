@@ -344,3 +344,25 @@ impl std::fmt::Display for CalculatorError {
 }
 
 impl std::error::Error for CalculatorError {}
+
+#[tauri::command]
+pub fn run_calculator(
+    total_visitors: usize,
+    non_alcoholic_visitors: usize,
+    duration_hours: f64,
+    drinks_per_person_hour: f64,
+    buffer: f64,
+    peak_amplitude: f64,
+    drinks: Vec<CalculatorDrink>,
+) -> Result<HashMap<String, f64>, String> {
+    let calculator = Calculator::new(
+        total_visitors,
+        non_alcoholic_visitors,
+        duration_hours,
+        drinks_per_person_hour,
+        buffer,
+        peak_amplitude,
+        drinks,
+    );
+    calculator.run().map_err(|err| err.to_string())
+}

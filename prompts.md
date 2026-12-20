@@ -105,7 +105,6 @@ Ich will in der angehängten App folgende Verbesserungen / Veränderungen vorneh
 - Die Windows Titelleiste soll im Fenstermodus anders aussehen. Sie soll das aktuell eingestellte Theme haben und etwas höher sein als normal. Wenn Du dafür RUST schreiben muss, gib mir ebenfalls den Code und sag mir, was sonst wo implementiert werden muss.
 Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
 
-
 # Implementation-Calculator-01
 Implementiere die Methode run_calculator. Du darfst (und sollst wenn sinnvoll) Hilfsmethoden oder structs definieren. Dein Code soll effizient sein und sich an Qualitätsstandards, wie Wartbarkeit, Lesbarkeit und Clean Code halten. Folgende Models gibt es:
 ```Rust
@@ -145,3 +144,10 @@ Die Methode run() soll ausrechnen, wie viel von welcher Zutat insgesamt über ei
 Wenn Du Verbesserungen hast, die die Kalkulation realistischer und genauer machen würden, also z.B. den Alkoholgehalt mit einzubeziehen, um die Anzahl der gesamten Drinks anzupassen, weil ein Drink mit viel Alkohol weniger getrunken werden kann, kannst Du sie gerne mit einbauen, wenn sie einen tatsächlich relevanten Teil zur Genauigkeit beitragen. Die oben beschriebenen Vorgaben sind ein grobes Framework aber keinesfalls fest, solange deine Implementierung präziser und besser ist.
 
 Gib eine vollständige Implementierung und Erklärung der Funktion run() mit deinen Verbesserungen und aller anderen benötigten Code Abschnitte an.
+
+# Calculator-UI-01
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+Der Calculator aus calculator.rs soll in dieser tauriV2 App in das UI in App.jsx integriert werden. Dazu soll über das UI der Input für eine Ausführung der Calculator.run Methode gegeben werden und das Ergebnis entsprechend angezeigt.
+Dafür soll man in der Ansicht einer Bar neben dem "Exportieren"-Button einen "Event-Rechner"-Button im selben Stil haben. Dieser leitet dann auf eine neue Ansicht, in der man die Parameter des Rechners (total_visitors, non_alcoholic_visitors, duration_hours, drinks_per_person_hour, buffer: f64, peak_amplitude: f64) eingeben können soll. Außerdem soll man aus einem DropDown eine der in der App existierenden Bars auswählen können. Von dieser ausgewählten Bar sollen dann die Drinks/Rezepte/Zutaten für den Rechner verwendet werden.
+Auf diese Event-Rechner-Ansicht soll man auch über die Sidebar/Startseite mit einem neuen Tab/Kachel kommen können.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
