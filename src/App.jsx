@@ -734,6 +734,7 @@ const PageRouter = () => {
         case 'drinks': return <NestedView type="drinks" />;
         case 'bars': return <BarsView />;
         case 'barDetail': return <BarDetailView barId={currentPage.params.id} />;
+        case 'eventCalculator': return <EventCalculatorView initialBarId={currentPage.params?.barId} />;
         default: return <HomeView />;
     }
 };
@@ -958,6 +959,7 @@ const HomeView = () => {
                 <Panel title={t('ingredients')} icon={ListChecks} path="ingredients" />
                 <Panel title={t('glasses')} icon={GlassWater} path="glasses" />
                 <Panel title={t('equipment')} icon={Wrench} path="equipment" />
+                <Panel title={t('eventCalculator')} icon={Calculator} path="eventCalculator" />
             </div>
         </div>
     );
@@ -1861,7 +1863,7 @@ const BarsView = () => {
 };
 
 const BarDetailView = ({ barId }) => {
-    const { t, bars, setBars, ingredients, equipment, glasses, drinks, colors, defaultUnit, labelColors } = useContext(AppContext);
+    const { t, bars, setBars, ingredients, equipment, glasses, drinks, colors, defaultUnit, labelColors, navigate } = useContext(AppContext);
     const bar = bars.find(b => b.id === barId);
 
     const [activeTab, setActiveTab] = useState('inventory');
@@ -1916,7 +1918,10 @@ const BarDetailView = ({ barId }) => {
         <div className="max-w-5xl mx-auto h-full flex flex-col">
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-3xl font-extrabold tracking-tight">{bar.name}</h1>
-                <Button onClick={() => setExportModalOpen(true)} icon={Download}>{t('export')}</Button>
+                <div className="flex items-center gap-2">
+                    <Button onClick={() => navigate('eventCalculator', { barId: bar.id })} icon={Calculator}>{t('eventCalculator')}</Button>
+                    <Button onClick={() => setExportModalOpen(true)} icon={Download}>{t('export')}</Button>
+                </div>
             </div>
 
             {/* Modern Centered Tab optik navigation */}
@@ -2322,6 +2327,189 @@ const BarDetailView = ({ barId }) => {
           }
         }
       `}</style>
+        </div>
+    );
+};
+
+const EventCalculatorView = ({ initialBarId }) => {
+    const { t, bars, drinks, ingredients, colors, defaultUnit } = useContext(AppContext);
+
+    const [selectedBarId, setSelectedBarId] = useState(initialBarId || bars[0]?.id || '');
+    const [params, setParams] = useState({
+        total_visitors: 50,
+        non_alcoholic_visitors: 10,
+        duration_hours: 4,
+        drinks_per_person_hour: 1.5,
+        buffer: 0.15,
+        peak_amplitude: 0.5
+    });
+    const [results, setResults] = useState(null);
+    const [error, setError] = useState('');
+    const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        if (initialBarId) {
+            setSelectedBarId(initialBarId);
+        } else if (!selectedBarId && bars.length > 0) {
+            setSelectedBarId(bars[0].id);
+        }
+    }, [initialBarId, bars, selectedBarId]);
+
+    const selectedBar = bars.find(b => b.id === selectedBarId);
+    const barDrinks = selectedBar
+        ? (selectedBar.drinkIds || []).map(id => drinks.find(d => d.id === id)).filter(Boolean)
+        : [];
+
+    const buildCalculatorDrinks = () =>
+        barDrinks.map(drink => {
+            const ingredientMap = {};
+            (drink.ingredients || []).forEach(ingReq => {
+                const ing = ingredients.find(i => i.id === ingReq.ingredientId);
+                if (!ing || ing.unitType === 'fest') return;
+                const ml = calculateAmountInMl(ingReq.amount, ingReq.unit || defaultUnit);
+                const liters = ml / 1000;
+                if (liters > 0) {
+                    ingredientMap[ing.name] = (ingredientMap[ing.name] || 0) + liters;
+                }
+            });
+
+            const abvPercent = parseFloat(drink.calculatedAbv) || 0;
+            return {
+                name: drink.name,
+                popularity_score: 1.0,
+                abv: Math.min(1, Math.max(0, abvPercent / 100)),
+                ingredients: ingredientMap
+            };
+        });
+
+    const handleRun = async () => {
+        setError('');
+        setLoading(true);
+        try {
+            const payload = {
+                totalVisitors: Math.max(0, parseInt(params.total_visitors, 10) || 0),
+                nonAlcoholicVisitors: Math.max(0, parseInt(params.non_alcoholic_visitors, 10) || 0),
+                durationHours: parseFloat(params.duration_hours) || 0,
+                drinksPerPersonHour: parseFloat(params.drinks_per_person_hour) || 0,
+                buffer: parseFloat(params.buffer) || 0,
+                peakAmplitude: parseFloat(params.peak_amplitude) || 0,
+                drinks: buildCalculatorDrinks()
+            };
+            const output = await invoke('run_calculator', payload);
+            setResults(output);
+        } catch (err) {
+            setError(typeof err === 'string' ? err : err?.message || String(err));
+            setResults(null);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <div className="max-w-4xl mx-auto space-y-6">
+            <h1 className="text-3xl font-extrabold tracking-tight">{t('eventCalculator')}</h1>
+
+            <div style={{ backgroundColor: colors.bgSurface, borderColor: colors.border }} className="p-6 rounded-2xl border shadow-sm space-y-4">
+                <div>
+                    <label style={{ color: colors.textSecondary }} className="block text-sm mb-1 font-bold">{t('selectBar')}</label>
+                    <select
+                        value={selectedBarId}
+                        onChange={e => setSelectedBarId(e.target.value)}
+                        style={{ borderColor: colors.border }}
+                        className="w-full p-2 rounded border"
+                    >
+                        <option value="">-- {t('selectBar')} --</option>
+                        {bars.map(b => (
+                            <option key={b.id} value={b.id}>{b.name}</option>
+                        ))}
+                    </select>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Input
+                        type="number"
+                        min="0"
+                        step="1"
+                        label={t('totalVisitors')}
+                        value={params.total_visitors}
+                        onChange={v => setParams({ ...params, total_visitors: v })}
+                    />
+                    <Input
+                        type="number"
+                        min="0"
+                        step="1"
+                        label={t('nonAlcoholicVisitors')}
+                        value={params.non_alcoholic_visitors}
+                        onChange={v => setParams({ ...params, non_alcoholic_visitors: v })}
+                    />
+                    <Input
+                        type="number"
+                        min="0.1"
+                        step="0.5"
+                        label={t('durationHours')}
+                        value={params.duration_hours}
+                        onChange={v => setParams({ ...params, duration_hours: v })}
+                    />
+                    <Input
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        label={t('drinksPerPersonHour')}
+                        value={params.drinks_per_person_hour}
+                        onChange={v => setParams({ ...params, drinks_per_person_hour: v })}
+                    />
+                    <Input
+                        type="number"
+                        min="0"
+                        step="0.05"
+                        label={t('bufferLabel')}
+                        value={params.buffer}
+                        onChange={v => setParams({ ...params, buffer: v })}
+                    />
+                    <Input
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        label={t('peakAmplitudeLabel')}
+                        value={params.peak_amplitude}
+                        onChange={v => setParams({ ...params, peak_amplitude: v })}
+                    />
+                </div>
+
+                <div className="flex justify-end">
+                    <Button onClick={handleRun} disabled={loading || !selectedBarId} icon={Calculator}>
+                        {t('calculate')}
+                    </Button>
+                </div>
+            </div>
+
+            {error && (
+                <div style={{ borderColor: colors.danger, color: colors.danger }} className="p-4 rounded-xl border bg-red-500/10 text-sm font-semibold">
+                    {error}
+                </div>
+            )}
+
+            {results && (
+                <div style={{ backgroundColor: colors.bgSurface, borderColor: colors.border }} className="p-6 rounded-2xl border shadow-sm">
+                    <h2 className="text-xl font-bold mb-4">{t('results')}</h2>
+                    {Object.keys(results).length === 0 ? (
+                        <p className="opacity-60 text-sm">{t('empty')}</p>
+                    ) : (
+                        <div className="divide-y" style={{ borderColor: colors.border }}>
+                            {Object.entries(results)
+                                .sort(([a], [b]) => a.localeCompare(b))
+                                .map(([ingredient, liters]) => (
+                                    <div key={ingredient} className="py-2.5 flex justify-between items-center text-sm">
+                                        <span className="font-semibold">{ingredient}</span>
+                                        <span style={{ color: colors.accent }} className="font-bold">
+                                            {Number(liters).toFixed(3)} L
+                                        </span>
+                                    </div>
+                                ))}
+                        </div>
+                    )}
+                </div>
+            )}
         </div>
     );
 };
