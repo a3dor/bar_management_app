@@ -56,16 +56,18 @@ Icons: Lucide React
 Desktop Framework: Tauri (Rust backend for local persistence)
 
 # Prerequisites
-Node.js (v18+ recommended)
+Node.js 20.19+ or 22.12+ (required by Vite 7)
+pnpm
 Rust & Cargo (required for Tauri)
 
 # Install dependencies
-npm install
+pnpm install
 
 # Start the desktop app in development mode
-npm run tauri dev
-Build for production
-npm run tauri build
+pnpm tauri dev
+
+# Build for production
+pnpm tauri build
 
 # Structure
 ├── src/
