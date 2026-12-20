@@ -2533,7 +2533,7 @@ const EventCalculatorView = ({ initialBarId }) => {
                         {t('drinkPopularity')}
                     </label>
                     <div
-                        style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border }}
+                        style={{ backgroundColor: colors.bgPrimary, borderColor: colors.border }}
                         className="w-full max-h-60 overflow-y-auto rounded-xl border divide-y"
                     >
                         {barDrinks.length === 0 ? (
