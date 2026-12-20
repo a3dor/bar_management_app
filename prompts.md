@@ -82,3 +82,43 @@ Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, son
 Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
 - Wenn man eine Zutat auf "fest" stellt, hat sie keinen Alkoholgehalt mehr. D.h. man kann ihn nicht mehr einstellen, er wird nicht einberechnet bei den Drinks und er wird im Verzeichnis in der Karte der Zutat nicht mehr angezeigt. Das ist nicht äquivalent zu alkoholfrei.
 Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+# Implementation-Calculator-01
+Implementiere die Methode run_calculator. Du darfst (und sollst wenn sinnvoll) Hilfsmethoden oder structs definieren. Dein Code soll effizient sein und sich an Qualitätsstandards, wie Wartbarkeit, Lesbarkeit und Clean Code halten. Folgende Models gibt es:
+```Rust
+use serde::{Deserialize, Serialize};
+
+pub(crate) struct Calculator {
+  pub bar_name: String,
+  pub drinks: Vec<CalculatorDrink>,
+  pub buffer: f32, // decimal percentage
+  pub number_of_drinkers: u16, // number of people at the event that use the bar
+  pub drink_amount: u8, // do a curve/function and set the peak to this value, creates an analytic function of the share of more and less frequent drinkers via helper function mby
+  pub event_duration: u8,
+}
+impl Calculator {
+    fn new(bar_name: String, drinks: Vec<CalculatorDrink>, buffer: f32, number_of_drinkers: u16, drink_amount: u8,  event_duration: u8) -> Self {
+        Self {bar_name, drinks, buffer, number_of_drinkers, drink_amount, event_duration}
+    }
+
+    pub fn run(){}
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct CalculatorDrink {
+  pub name: String,
+  pub ingredients: Vec<(f64, String)>,
+  pub popularity: u8, //popularity from 0-5
+}
+impl CalculatorDrink {
+  fn new(name: String, ingredients: Vec<(f64, String)>, popularity: u8) -> Self {
+    let popularity:u8 = if popularity > 5 {5} else {popularity};
+    Self {name, ingredients, popularity}
+  }
+}
+```
+Die Methode run() soll ausrechnen, wie viel von welcher Zutat insgesamt über ein Event benötigt wird. Dazu soll abgeschätzt werden, wie viel getrunken wird. Dafür haben die Drinks einen Popularitätsscore. Dieser soll angeben (0,1: wenig; 2,3: mittel; 4,5: hoch) wie beliebt ein Drink ist, also welche Drinks tendenziell häufiger getrunken werden. Aus der Anzahl der Personen, dem DrinkAmount (Funktionsweise sh. Kommentar im Code) und der EventDuration soll die Anzahl der gesamten Drinks über das Event hinweg berechnet werden. Anteilig daran werden dann die Drinks auf Basis ihrer Popularität verteilt. Am Schluss soll Jedem Ingredient (String) eine Gesamtmenge in Litern zugewiesen werden. Wenn der Buffer des Calculators >0 ist, soll auf die Berechnung am Ende noch ein Puffer um diese Prozentzahl (in Dezimalen) aufgeschlagen werden. Die Popularity der Drinks soll einer Hilfsfunktion match_drink_popularity(popularity: u8) von den Scores in eine sinnvolle Größe gematcht werden.
+
+Wenn Du Verbesserungen hast, die die Kalkulation realistischer und genauer machen würden, also z.B. den Alkoholgehalt mit einzubeziehen, um die Anzahl der gesamten Drinks anzupassen, weil ein Drink mit viel Alkohol weniger getrunken werden kann, kannst Du sie gerne mit einbauen, wenn sie einen tatsächlich relevanten Teil zur Genauigkeit beitragen. Die oben beschriebenen Vorgaben sind ein grobes Framework aber keinesfalls fest, solange deine Implementierung präziser und besser ist.
+
+Gib eine vollständige Implementierung und Erklärung der Funktion run() mit deinen Verbesserungen und aller anderen benötigten Code Abschnitte an.
