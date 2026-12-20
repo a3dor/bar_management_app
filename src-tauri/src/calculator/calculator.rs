@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::f64::consts::E;
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct Calculator {
     total_visitors: usize,
     non_alcoholic_visitors: usize,
