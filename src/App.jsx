@@ -2340,7 +2340,7 @@ const EventCalculatorView = ({ initialBarId }) => {
         non_alcoholic_visitors: 10,
         duration_hours: 4,
         drinks_per_person_hour: 1.5,
-        buffer: 0.15,
+        buffer: 0.1,
         peak_amplitude: 0.5
     });
     const [results, setResults] = useState(null);

@@ -10,6 +10,8 @@ pub(crate) struct Calculator {
     drinks_per_person_hour: f64, // average drinks consumed pp/hour
     buffer: f64, // additional percentage as decimal
     peak_amplitude: f64, // strength of the consumption peak
+    peak_width_pct: f64, // peak width as percentage of duration
+    peak_position_pct: f64, // peak timing as percentage of duration
     drinks: Vec<CalculatorDrink>,
 }
 
@@ -21,6 +23,8 @@ impl Calculator {
         drinks_per_person_hour: f64,
         buffer: f64,
         peak_amplitude: f64,
+        peak_width_pct: f64,
+        peak_position_pct: f64,
         drinks: Vec<CalculatorDrink>,
     ) -> Self {
         Self {
@@ -30,6 +34,8 @@ impl Calculator {
             drinks_per_person_hour,
             buffer,
             peak_amplitude,
+            peak_width_pct,
+            peak_position_pct,
             drinks,
         }
     }
@@ -106,8 +112,8 @@ impl Calculator {
 
         let duration = self.duration_hours;
 
-        let peak_position = duration * 0.55;
-        let sigma = (duration * 0.22).max(0.001);
+        let peak_position = duration * (self.peak_position_pct / 100.0);
+        let sigma = (duration * (self.peak_width_pct / 100.0)).max(0.001);
 
         let step_size = duration / STEPS as f64;
 
@@ -226,6 +232,18 @@ impl Calculator {
 
         if !self.peak_amplitude.is_finite()
             || self.peak_amplitude < 0.0
+        {
+            return Err(CalculatorError::InvalidPeakAmplitude);
+        }
+
+        if !self.peak_width_pct.is_finite()
+            || !(0.0..=100.0).contains(&self.peak_width_pct)
+        {
+            return Err(CalculatorError::InvalidPeakAmplitude);
+        }
+
+        if !self.peak_position_pct.is_finite()
+            || !(0.0..=100.0).contains(&self.peak_position_pct)
         {
             return Err(CalculatorError::InvalidPeakAmplitude);
         }
@@ -353,6 +371,8 @@ pub fn run_calculator(
     drinks_per_person_hour: f64,
     buffer: f64,
     peak_amplitude: f64,
+    peak_width_pct: f64,
+    peak_position_pct: f64,
     drinks: Vec<CalculatorDrink>,
 ) -> Result<HashMap<String, f64>, String> {
     let calculator = Calculator::new(
@@ -362,6 +382,8 @@ pub fn run_calculator(
         drinks_per_person_hour,
         buffer,
         peak_amplitude,
+        peak_width_pct,
+        peak_position_pct,
         drinks,
     );
     calculator.run().map_err(|err| err.to_string())
