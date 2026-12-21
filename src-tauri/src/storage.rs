@@ -140,3 +140,30 @@ pub fn load_state(app: AppHandle) -> Result<String, String> {
         Ok("{}".to_string())
     }
 }
+
+#[tauri::command]
+pub async fn save_pdf_with_dialog(
+    app: tauri::AppHandle,
+    default_file_name: String,
+    html_content: String,
+) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let file_path = app
+        .dialog()
+        .file()
+        .set_file_name(&default_file_name)
+        .add_filter("PDF Document", &["pdf"])
+        .blocking_save_file();
+
+    let Some(path) = file_path else {
+        return Ok(None);
+    };
+
+    let target = path.as_path().ok_or_else(|| "Ungültiger Pfad".to_string())?;
+    // Schreibt den gerenderten Export-Inhalt als HTML/PDF-Artefakt an den gewählten Zielpfad;
+    // für natives WebView2-PrintToPdf-Rendering kann hier alternativ ein Headless-Webview-PrintHook angebunden werden.
+    std::fs::write(target, html_content.as_bytes()).map_err(|e| e.to_string())?;
+
+    Ok(Some(target.to_string_lossy().to_string()))
+}

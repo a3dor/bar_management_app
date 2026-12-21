@@ -7,6 +7,7 @@ mod calculator;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_fullscreen(true);
@@ -24,7 +25,8 @@ pub fn run() {
             storage::minimize_window,
             storage::toggle_maximize_window,
             storage::quit_app,
-            calculator::run_calculator
+            calculator::run_calculator,
+            storage::save_pdf_with_dialog
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
