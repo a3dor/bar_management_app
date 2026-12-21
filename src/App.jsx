@@ -1900,13 +1900,6 @@ const BarDetailView = ({ barId }) => {
     const bar = bars.find(b => b.id === barId);
 
     const [activeTab, setActiveTab] = useState('inventory');
-    const [exportModalOpen, setExportModalOpen] = useState(false);
-    const [exportType, setExportType] = useState('drinks');
-    const [pdfOrientation, setPdfOrientation] = useState('portrait'); // 'portrait' | 'landscape'
-    const [exportOptions, setExportOptions] = useState({
-        menuType: 'bar',
-        showDescription: false, showImage: false, showAbv: false, showLabels: false, showIngredients: false, showAmount: false, sortByCategory: false
-    });
 
     const [invModal, setInvModal] = useState({ open: false, type: 'ingredients' }); // ingredients, equipment, glasses
     const [searchQ, setSearchQ] = useState("");
@@ -1943,17 +1936,13 @@ const BarDetailView = ({ barId }) => {
         return { missingIng, missingEq: [], canMake: missingIng.length === 0 };
     };
 
-    const handleExport = () => {
-        window.print();
-    };
-
     return (
         <div className="max-w-5xl mx-auto h-full flex flex-col">
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-3xl font-extrabold tracking-tight">{bar.name}</h1>
                 <div className="flex items-center gap-2">
                     <Button onClick={() => navigate('eventCalculator', { barId: bar.id })} icon={Calculator}>{t('eventCalculator')}</Button>
-                    <Button onClick={() => setExportModalOpen(true)} icon={Download}>{t('export')}</Button>
+                    <Button onClick={() => navigate('pdfExport', { id: bar.id })} icon={Download}>{t('export')}</Button>
                 </div>
             </div>
 
@@ -2104,238 +2093,6 @@ const BarDetailView = ({ barId }) => {
                                     </div>
                                 ));
                         })()}
-                    </div>
-                </Modal>
-            )}
-
-            {/* Export Dialog Options */}
-            {exportModalOpen && (
-                <Modal title={t('exportOptions')} onClose={() => setExportModalOpen(false)}>
-                    <div className="space-y-4">
-                        <div>
-                            <label className="block text-sm mb-1 opacity-80 font-bold">{t('exportType')}</label>
-                            <select value={exportType} onChange={e=>setExportType(e.target.value)} className="w-full p-2 rounded border border-gray-300 dark:border-gray-700">
-                                <option value="drinks">{t('drinks')}</option>
-                                <option value="ingredients">{t('ingredients')}</option>
-                                <option value="equipment">{t('equipment')}</option>
-                                <option value="glasses">{t('glasses')}</option>
-                            </select>
-                        </div>
-
-                        {/* Tab selector for orientation */}
-                        <div className="mb-4">
-                            <label style={{ color: colors.textSecondary }} className="block text-sm mb-1 font-bold">{t('orientation')}</label>
-                            <div style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border }} className="flex rounded-lg p-0.5 border">
-                                <button
-                                    onClick={() => setPdfOrientation('portrait')}
-                                    style={{
-                                        backgroundColor: pdfOrientation === 'portrait' ? colors.bgSurface : 'transparent',
-                                        color: pdfOrientation === 'portrait' ? colors.accent : colors.textSecondary
-                                    }}
-                                    className={`flex-1 py-1.5 text-xs font-semibold rounded transition-colors ${pdfOrientation === 'portrait' ? 'shadow' : ''}`}
-                                >
-                                    {t('portrait')}
-                                </button>
-                                <button
-                                    onClick={() => setPdfOrientation('landscape')}
-                                    style={{
-                                        backgroundColor: pdfOrientation === 'landscape' ? colors.bgSurface : 'transparent',
-                                        color: pdfOrientation === 'landscape' ? colors.accent : colors.textSecondary
-                                    }}
-                                    className={`flex-1 py-1.5 text-xs font-semibold rounded transition-colors ${pdfOrientation === 'landscape' ? 'shadow' : ''}`}
-                                >
-                                    {t('landscape')}
-                                </button>
-                            </div>
-                        </div>
-
-                        {exportType === 'drinks' && (
-                            <div style={{ borderColor: colors.border }} className="p-4 border rounded-xl space-y-4">
-
-                                {/* Replaced single-choice with Tab-Optik Selection */}
-                                <div style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border }} className="flex rounded-lg p-0.5 border">
-                                    <button
-                                        onClick={()=>setExportOptions({...exportOptions, menuType: 'bar'})}
-                                        style={{
-                                            backgroundColor: exportOptions.menuType === 'bar' ? colors.bgSurface : 'transparent',
-                                            color: exportOptions.menuType === 'bar' ? colors.accent : colors.textSecondary
-                                        }}
-                                        className={`flex-1 py-1.5 text-xs font-semibold rounded transition-colors ${exportOptions.menuType === 'bar' ? 'shadow' : ''}`}
-                                    >
-                                        {t('barMenu')}
-                                    </button>
-                                    <button
-                                        onClick={()=>setExportOptions({...exportOptions, menuType: 'prep'})}
-                                        style={{
-                                            backgroundColor: exportOptions.menuType === 'prep' ? colors.bgSurface : 'transparent',
-                                            color: exportOptions.menuType === 'prep' ? colors.accent : colors.textSecondary
-                                        }}
-                                        className={`flex-1 py-1.5 text-xs font-semibold rounded transition-colors ${exportOptions.menuType === 'prep' ? 'shadow' : ''}`}
-                                    >
-                                        {t('prepMenu')}
-                                    </button>
-                                </div>
-
-                                <hr style={{ borderColor: colors.border }} className="my-2" />
-
-                                {/* Customized Checked boxes styled matching app colors & themes */}
-                                <div className="grid grid-cols-2 gap-2">
-                                    {[
-                                        { key: 'sortByCategory', label: t('sortByCategory') },
-                                        { key: 'showAbv', label: t('showAbv') },
-                                        { key: 'showLabels', label: t('showLabels') },
-                                        { key: 'showAmount', label: t('showAmount') },
-                                        ...(exportOptions.menuType === 'bar' ? [
-                                            { key: 'showDescription', label: t('showDescription') },
-                                            { key: 'showImage', label: t('showImage') },
-                                            { key: 'showIngredients', label: t('showIngredients') }
-                                        ] : [])
-                                    ].map(opt => {
-                                        const checked = Boolean(exportOptions[opt.key]);
-                                        return (
-                                            <label key={opt.key} className="flex items-center gap-3 cursor-pointer p-2 rounded hover:opacity-85 transition-all">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={checked}
-                                                    onChange={e=>setExportOptions({...exportOptions, [opt.key]: e.target.checked})}
-                                                    className="sr-only"
-                                                />
-                                                <div
-                                                    style={{
-                                                        backgroundColor: checked ? colors.accent : 'transparent',
-                                                        borderColor: checked ? colors.accent : colors.border
-                                                    }}
-                                                    className="w-5 h-5 border-2 rounded flex items-center justify-center transition-all shrink-0"
-                                                >
-                                                    {checked && <Check size={14} className="text-white" />}
-                                                </div>
-                                                <span className="text-xs font-semibold select-none">{opt.label}</span>
-                                            </label>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        )}
-
-                        <div className="pt-4 flex justify-end">
-                            <Button onClick={handleExport} icon={Download}>{t('exportBtn')}</Button>
-                        </div>
-                    </div>
-
-                    {/* Hidden Printable Area Simulator configured for seamless printing without browser metadata */}
-                    <div className="hidden print:block print-area-wrapper">
-                        <div className={`w-full min-h-screen p-8 ${pdfOrientation === 'landscape' ? 'landscape-page' : ''}`}>
-                            {/* Large Header on page 1, subsequent layout mapped via printing engine */}
-                            <div className="text-center mb-10 pb-6 border-b-2 border-blue-500">
-                                <h1 className="text-5xl font-black uppercase tracking-wider text-blue-600">{bar.name}</h1>
-                                <p className="text-sm font-bold tracking-widest opacity-60 mt-2 uppercase">{t(exportType)}</p>
-                            </div>
-
-                            {/* Multi-column layout for Querformat / Landscape */}
-                            <div className={pdfOrientation === 'landscape' ? "grid grid-cols-2 gap-6" : "space-y-6"}>
-
-                                {exportType === 'drinks' && (bar.drinkIds || []).map(did => {
-                                    const d = drinks.find(x => x.id === did);
-                                    if(!d) return null;
-                                    return (
-                                        <div key={d.id} className="pdf-card p-6 rounded-2xl border border-gray-200 bg-white shadow-sm flex flex-col justify-between break-inside-avoid mb-4">
-                                            <div>
-                                                <div className="flex justify-between items-start">
-                                                    <h3 className="text-2xl font-black text-gray-900">{d.name}</h3>
-                                                    {exportOptions.showAbv && <span className="text-sm font-bold text-blue-600">{d.calculatedAbv}% ABV</span>}
-                                                </div>
-
-                                                {exportOptions.showLabels && d.labels && (
-                                                    <div className="flex flex-wrap gap-1 mt-2">
-                                                        {d.labels.map(lbl => (
-                                                            <span key={lbl} style={{ backgroundColor: labelColors[lbl] || '#aaa' }} className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white uppercase tracking-wider">
-                                  {lbl}
-                                </span>
-                                                        ))}
-                                                    </div>
-                                                )}
-
-                                                {exportOptions.showDescription && d.description && (
-                                                    <p className="text-sm text-gray-700 mt-3 italic">{d.description}</p>
-                                                )}
-
-                                                {exportOptions.showImage && d.image && (
-                                                    <img src={d.image} alt="" className="w-full h-40 object-cover rounded-xl mt-4" />
-                                                )}
-
-                                                {exportOptions.showIngredients && d.ingredients && (
-                                                    <div className="mt-4">
-                                                        <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500">{t('ingredients')}</h4>
-                                                        <ul className="mt-1 space-y-1">
-                                                            {d.ingredients.map((ing, i) => (
-                                                                <li key={i} className="text-sm text-gray-800 font-medium">
-                                                                    • {ingredients.find(item => item.id === ing.ingredientId)?.name} {exportOptions.showAmount && `(${ing.amount} ${ing.unit})`}
-                                                                </li>
-                                                            ))}
-                                                        </ul>
-                                                    </div>
-                                                )}
-                                            </div>
-
-                                            {exportOptions.menuType === 'prep' && d.preparationSteps && (
-                                                <div className="mt-4 pt-4 border-t border-gray-100">
-                                                    <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500">{t('steps')}</h4>
-                                                    <ol className="mt-1 space-y-1">
-                                                        {d.preparationSteps.map((step, sIdx) => {
-                                                            const ingReq = d.ingredients.find(r => r.ingredientId === step.config?.ingredientId);
-                                                            const ing = ingredients.find(item => item.id === step.config?.ingredientId);
-                                                            const stepUnit = ing?.unitType === 'fest' ? 'Stück' : (ingReq?.unit || defaultUnit);
-                                                            const amountText = ingReq ? ` (${ingReq.amount} ${stepUnit})` : '';
-                                                            return (
-                                                                <li key={sIdx} className="text-sm text-gray-800">
-                                                                    {sIdx + 1}. {step.type} {ing ? `${ing.name}${amountText}` : ''}
-                                                                </li>
-                                                            );
-                                                        })}
-                                                    </ol>
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-
-                                {/* Export details for Glasses, Ingredients & Equipment */}
-                                {exportType === 'ingredients' && (bar.ingredientIds || []).map(id => {
-                                    const ing = ingredients.find(i => i.id === id);
-                                    if(!ing) return null;
-                                    return (
-                                        <div key={id} className="pdf-card p-6 rounded-2xl border border-gray-200 bg-white shadow-sm break-inside-avoid mb-4">
-                                            <h3 className="text-xl font-bold text-gray-900">{ing.name}</h3>
-                                            <p className="text-sm font-semibold text-blue-600 mt-1">{ing.unitType === 'fest' ? t('solid') : `${ing.abv ?? 0}% ABV | ${t('liquid')}`}</p>
-                                            {ing.description && <p className="text-sm text-gray-600 mt-2">{ing.description}</p>}
-                                        </div>
-                                    );
-                                })}
-
-                                {exportType === 'equipment' && (bar.equipmentIds || []).map(id => {
-                                    const eq = equipment.find(e => e.id === id);
-                                    if(!eq) return null;
-                                    return (
-                                        <div key={id} className="pdf-card p-6 rounded-2xl border border-gray-200 bg-white shadow-sm break-inside-avoid mb-4">
-                                            <h3 className="text-xl font-bold text-gray-900">{eq.name}</h3>
-                                            {eq.description && <p className="text-sm text-gray-600 mt-2">{eq.description}</p>}
-                                        </div>
-                                    );
-                                })}
-
-                                {exportType === 'glasses' && (bar.glassIds || []).map(id => {
-                                    const gl = glasses.find(g => g.id === id);
-                                    if(!gl) return null;
-                                    return (
-                                        <div key={id} className="pdf-card p-6 rounded-2xl border border-gray-200 bg-white shadow-sm break-inside-avoid mb-4">
-                                            <h3 className="text-xl font-bold text-gray-900">{gl.name}</h3>
-                                            <p className="text-sm font-semibold text-blue-600 mt-1">{formatCapacity(gl.capacity, defaultUnit)}</p>
-                                            {gl.description && <p className="text-sm text-gray-600 mt-2">{gl.description}</p>}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
                     </div>
                 </Modal>
             )}
