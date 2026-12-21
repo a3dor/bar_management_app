@@ -2121,6 +2121,460 @@ const BarDetailView = ({ barId }) => {
     );
 };
 
+const EXPORT_FONTS = [
+    'Great Vibes',
+    'Pacifico',
+    'Berkshire Swash',
+    'Limelight',
+    'Creepster',
+    'Eater',
+    'Metal Mania',
+    'Nosifer',
+    'Segoe UI'
+];
+
+const ThreeWaySwitch = ({ value, leftValue, midValue, rightValue, leftLabel, midLabel, rightLabel, onChange, colors }) => (
+    <div style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border }} className="flex rounded-lg p-0.5 border">
+        {[
+            { val: leftValue, label: leftLabel },
+            { val: midValue, label: midLabel },
+            { val: rightValue, label: rightLabel }
+        ].map(opt => {
+            const active = value === opt.val;
+            return (
+                <button
+                    key={opt.val}
+                    type="button"
+                    onClick={() => onChange(opt.val)}
+                    style={{
+                        backgroundColor: active ? colors.bgSurface : 'transparent',
+                        color: active ? colors.accent : colors.textSecondary
+                    }}
+                    className={`flex-1 py-1.5 px-2 text-xs font-semibold rounded transition-colors ${active ? 'shadow' : ''}`}
+                >
+                    {opt.label}
+                </button>
+            );
+        })}
+    </div>
+);
+
+const PdfExportView = ({ barId }) => {
+    const { t, bars, drinks, ingredients, glasses, colors, defaultUnit } = useContext(AppContext);
+    const bar = bars.find(b => b.id === barId);
+
+    const [activeCardTab, setActiveCardTab] = useState('bar'); // 'bar' | 'prep'
+    const [exporting, setExporting] = useState(false);
+
+    // Barkarte-Optionen (von oben nach unten)
+    const [barPrimaryColor, setBarPrimaryColor] = useState('#EFBF04');
+    const [barSecondaryColor, setBarSecondaryColor] = useState('#a28528');
+    const [barCardBgColor, setBarCardBgColor] = useState('#efc004');
+    const [barFontPrimary, setBarFontPrimary] = useState('Great Vibes');
+    const [barFontSecondary, setBarFontSecondary] = useState('Pacifico');
+    const [barBgImage, setBarBgImage] = useState('');
+    const [slot1Mode, setSlot1Mode] = useState('nonAlcoholicOnly'); // 'alcometer' | 'nonAlcoholicOnly' | 'none'
+    const [slot2Mode, setSlot2Mode] = useState('ingredients'); // 'ingredients' | 'description' | 'none'
+    const [slot3Mode, setSlot3Mode] = useState('none'); // 'labels' | 'glass' | 'none'
+    const [barSort, setBarSort] = useState('alpha'); // 'alpha' | 'abv'
+    const [barScale, setBarScale] = useState(100); // 0 - 100
+
+    // Zubereitungskarte-Optionen (von oben nach unten)
+    const [prepFontPrimary, setPrepFontPrimary] = useState('Segoe UI');
+    const [prepFontSecondary, setPrepFontSecondary] = useState('Segoe UI');
+    const [prepSort, setPrepSort] = useState('alpha'); // 'alpha' | 'abv'
+    const [prepScale, setPrepScale] = useState(100); // 0 - 100
+
+    const previewRef = React.useRef(null);
+
+    if (!bar) return <p className="text-center py-8">Bar not found.</p>;
+
+    const barDrinks = (bar.drinkIds || [])
+        .map(id => drinks.find(d => d.id === id))
+        .filter(Boolean);
+
+    const sortDrinks = (list, mode) => [...list].sort((a, b) => {
+        if (mode === 'abv') {
+            return (parseFloat(b.calculatedAbv) || 0) - (parseFloat(a.calculatedAbv) || 0);
+        }
+        return a.name.localeCompare(b.name, 'de');
+    });
+
+    const sortedBarDrinks = sortDrinks(barDrinks, barSort);
+    const sortedPrepDrinks = sortDrinks(barDrinks, prepSort);
+
+    const handleLocalBgFile = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onloadend = () => setBarBgImage(reader.result);
+        reader.readAsDataURL(file);
+    };
+
+    const buildStandaloneHtml = () => {
+        const contentHtml = previewRef.current?.innerHTML || '';
+        const scaleValue = (activeCardTab === 'bar' ? barScale : prepScale) / 100;
+        return `<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Creepster&family=Eater&family=Great+Vibes&family=Limelight&family=Metal+Mania&family=Nosifer&family=Pacifico&display=swap" rel="stylesheet" />
+<style>
+  @page { size: A4 portrait; margin: 12mm; }
+  html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pdf-scale-root { transform: scale(${scaleValue}); transform-origin: top center; width: ${scaleValue > 0 ? (100 / scaleValue) : 100}%; }
+</style>
+</head>
+<body><div class="pdf-scale-root">${contentHtml}</div></body>
+</html>`;
+    };
+
+    const handleDirectSavePdf = async () => {
+        setExporting(true);
+        try {
+            const defaultFileName = `${bar.name.replace(/\s+/g, '_')}_${activeCardTab === 'bar' ? 'Barkarte' : 'Zubereitungskarte'}.pdf`;
+            const htmlContent = buildStandaloneHtml();
+            await invoke('save_pdf_with_dialog', {
+                defaultFileName,
+                htmlContent
+            });
+        } catch (err) {
+            console.error('PDF-Export fehlgeschlagen:', err);
+        } finally {
+            setExporting(false);
+        }
+    };
+
+    const renderBarSlot1 = (drink) => {
+        const abv = parseFloat(drink.calculatedAbv) || 0;
+        const isAlcFree = abv === 0;
+        if (slot1Mode === 'none') return null;
+        if (slot1Mode === 'nonAlcoholicOnly') {
+            return isAlcFree ? <span>{t('nonAlcoholic')}</span> : null;
+        }
+        return (
+            <div className="flex items-center gap-2">
+                <div
+                    style={{
+                        width: 110,
+                        height: 10,
+                        borderRadius: 999,
+                        border: `1px solid ${barSecondaryColor}`,
+                        overflow: 'hidden',
+                        position: 'relative'
+                    }}
+                >
+                    <div
+                        style={{
+                            height: '100%',
+                            width: `${Math.min(100, abv * 2.5)}%`,
+                            background: 'linear-gradient(to right, #2ecc71 0%, #f1c40f 30%, #e67e22 60%, #dd3d2b 100%)'
+                        }}
+                    />
+                </div>
+                <span>{isAlcFree ? t('nonAlcoholic') : `${abv}%`}</span>
+            </div>
+        );
+    };
+
+    const renderBarSlot2 = (drink) => {
+        if (slot2Mode === 'none') return null;
+        if (slot2Mode === 'description') {
+            return <p style={{ color: barSecondaryColor, fontFamily: barFontSecondary, fontStyle: 'italic', margin: 0 }}>{drink.description || ''}</p>;
+        }
+        const liquidSorted = (drink.ingredients || [])
+            .map(req => ({ req, ing: ingredients.find(i => i.id === req.ingredientId) }))
+            .filter(({ ing }) => ing && ing.unitType !== 'fest')
+            .sort((a, b) => (parseFloat(b.ing.abv) || 0) - (parseFloat(a.ing.abv) || 0));
+        return (
+            <p style={{ color: barSecondaryColor, fontFamily: barFontSecondary, margin: 0 }}>
+                {liquidSorted.map(({ ing }) => ing.name).join(' - ')}
+            </p>
+        );
+    };
+
+    const renderBarSlot3 = (drink) => {
+        if (slot3Mode === 'none') return null;
+        if (slot3Mode === 'labels') {
+            return <span>{(drink.labels || []).join(' · ')}</span>;
+        }
+        const glass = glasses.find(g => g.id === drink.glassId);
+        return glass ? <span>{glass.name} ({formatCapacity(glass.capacity, defaultUnit)})</span> : null;
+    };
+
+    const activeScale = activeCardTab === 'bar' ? barScale : prepScale;
+
+    return (
+        <div className="max-w-5xl mx-auto space-y-6 pb-16">
+            <link
+                rel="stylesheet"
+                href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Creepster&family=Eater&family=Great+Vibes&family=Limelight&family=Metal+Mania&family=Nosifer&family=Pacifico&display=swap"
+            />
+
+            <div className="flex justify-between items-center">
+                <h1 className="text-3xl font-extrabold tracking-tight">{bar.name} – {t('export')}</h1>
+                <Button onClick={handleDirectSavePdf} disabled={exporting} icon={Download}>
+                    {t('exportBtn')}
+                </Button>
+            </div>
+
+            {/* Tabs: Barkarte / Zubereitungskarte */}
+            <div style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border }} className="flex rounded-lg p-1 border max-w-md mx-auto">
+                <button
+                    type="button"
+                    onClick={() => setActiveCardTab('bar')}
+                    style={{
+                        backgroundColor: activeCardTab === 'bar' ? colors.bgSurface : 'transparent',
+                        color: activeCardTab === 'bar' ? colors.accent : colors.textSecondary
+                    }}
+                    className={`flex-1 py-2 text-sm font-bold rounded ${activeCardTab === 'bar' ? 'shadow' : ''}`}
+                >
+                    {t('barCardTab')}
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setActiveCardTab('prep')}
+                    style={{
+                        backgroundColor: activeCardTab === 'prep' ? colors.bgSurface : 'transparent',
+                        color: activeCardTab === 'prep' ? colors.accent : colors.textSecondary
+                    }}
+                    className={`flex-1 py-2 text-sm font-bold rounded ${activeCardTab === 'prep' ? 'shadow' : ''}`}
+                >
+                    {t('prepCardTab')}
+                </button>
+            </div>
+
+            {/* Optionen-Panel */}
+            <div style={{ backgroundColor: colors.bgSurface, borderColor: colors.border }} className="p-6 rounded-2xl border space-y-4">
+                {activeCardTab === 'bar' ? (
+                    <>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <label className="flex flex-col gap-1 text-xs font-bold">
+                                <span style={{ color: colors.textSecondary }}>{t('primaryColor')}</span>
+                                <input type="color" value={barPrimaryColor} onChange={e => setBarPrimaryColor(e.target.value)} className="h-10 w-full rounded cursor-pointer" />
+                            </label>
+                            <label className="flex flex-col gap-1 text-xs font-bold">
+                                <span style={{ color: colors.textSecondary }}>{t('secondaryColor')}</span>
+                                <input type="color" value={barSecondaryColor} onChange={e => setBarSecondaryColor(e.target.value)} className="h-10 w-full rounded cursor-pointer" />
+                            </label>
+                            <label className="flex flex-col gap-1 text-xs font-bold">
+                                <span style={{ color: colors.textSecondary }}>{t('cardBgColor')}</span>
+                                <input type="color" value={barCardBgColor} onChange={e => setBarCardBgColor(e.target.value)} className="h-10 w-full rounded cursor-pointer" />
+                            </label>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label style={{ color: colors.textSecondary }} className="block text-xs font-bold mb-1">{t('fontPrimary')}</label>
+                                <select value={barFontPrimary} onChange={e => setBarFontPrimary(e.target.value)} className="w-full p-2 rounded border">
+                                    {EXPORT_FONTS.map(f => <option key={f} value={f}>{f}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label style={{ color: colors.textSecondary }} className="block text-xs font-bold mb-1">{t('fontSecondary')}</label>
+                                <select value={barFontSecondary} onChange={e => setBarFontSecondary(e.target.value)} className="w-full p-2 rounded border">
+                                    {EXPORT_FONTS.map(f => <option key={f} value={f}>{f}</option>)}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label style={{ color: colors.textSecondary }} className="block text-xs font-bold mb-1">{t('backgroundImage')}</label>
+                            <div className="flex gap-2 items-center">
+                                <input
+                                    type="text"
+                                    value={barBgImage.startsWith('data:') ? 'Lokale Datei geladen' : barBgImage}
+                                    onChange={e => setBarBgImage(e.target.value)}
+                                    placeholder="https://... oder .png/.jpg/.svg"
+                                    style={{ backgroundColor: colors.bgSecondary, borderColor: colors.border, color: colors.textPrimary }}
+                                    className="flex-1 p-2 rounded border text-sm"
+                                />
+                                <label style={{ backgroundColor: colors.bgHover, borderColor: colors.border }} className="cursor-pointer px-3 py-2 rounded border text-xs font-bold shrink-0">
+                                    {t('imageUpload')}
+                                    <input type="file" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml" onChange={handleLocalBgFile} className="hidden" />
+                                </label>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label style={{ color: colors.textSecondary }} className="block text-xs font-bold mb-1">{t('slotTopRight')}</label>
+                                <ThreeWaySwitch
+                                    value={slot1Mode}
+                                    leftValue="alcometer"
+                                    midValue="nonAlcoholicOnly"
+                                    rightValue="none"
+                                    leftLabel={t('alcometer')}
+                                    midLabel={t('nonAlcoholicOnly')}
+                                    rightLabel="-"
+                                    onChange={setSlot1Mode}
+                                    colors={colors}
+                                />
+                            </div>
+                            <div>
+                                <label style={{ color: colors.textSecondary }} className="block text-xs font-bold mb-1">{t('slotBottomLeft')}</label>
+                                <ThreeWaySwitch
+                                    value={slot2Mode}
+                                    leftValue="ingredients"
+                                    midValue="description"
+                                    rightValue="none"
+                                    leftLabel={t('ingredientsNoQty')}
+                                    midLabel={t('description')}
+                                    rightLabel="-"
+                                    onChange={setSlot2Mode}
+                                    colors={colors}
+                                />
+                            </div>
+                            <div>
+                                <label style={{ color: colors.textSecondary }} className="block text-xs font-bold mb-1">{t('slotBottomRight')}</label>
+                                <ThreeWaySwitch
+                                    value={slot3Mode}
+                                    leftValue="labels"
+                                    midValue="none"
+                                    rightValue="glass"
+                                    leftLabel={t('labels')}
+                                    midLabel="-"
+                                    rightLabel={t('glassSize')}
+                                    onChange={setSlot3Mode}
+                                    colors={colors}
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label style={{ color: colors.textSecondary }} className="block text-xs font-bold mb-1">{t('sortOrder')}</label>
+                            <select value={barSort} onChange={e => setBarSort(e.target.value)} className="w-full p-2 rounded border">
+                                <option value="alpha">{t('sortAlphabetical')}</option>
+                                <option value="abv">{t('sortAbv')}</option>
+                            </select>
+                        </div>
+
+                        <div className="flex items-center gap-4">
+                            <span style={{ color: colors.textSecondary }} className="text-xs font-bold w-24">{t('scale')}</span>
+                            <input type="range" min="0" max="100" step="1" value={barScale} onChange={e => setBarScale(Number(e.target.value))} className="flex-1" />
+                            <span className="text-sm font-bold w-12 text-right">{barScale}%</span>
+                        </div>
+                    </>
+                ) : (
+                    <>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label style={{ color: colors.textSecondary }} className="block text-xs font-bold mb-1">{t('fontPrimary')}</label>
+                                <select value={prepFontPrimary} onChange={e => setPrepFontPrimary(e.target.value)} className="w-full p-2 rounded border">
+                                    {EXPORT_FONTS.map(f => <option key={f} value={f}>{f}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label style={{ color: colors.textSecondary }} className="block text-xs font-bold mb-1">{t('fontSecondary')}</label>
+                                <select value={prepFontSecondary} onChange={e => setPrepFontSecondary(e.target.value)} className="w-full p-2 rounded border">
+                                    {EXPORT_FONTS.map(f => <option key={f} value={f}>{f}</option>)}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label style={{ color: colors.textSecondary }} className="block text-xs font-bold mb-1">{t('sortOrder')}</label>
+                            <select value={prepSort} onChange={e => setPrepSort(e.target.value)} className="w-full p-2 rounded border">
+                                <option value="alpha">{t('sortAlphabetical')}</option>
+                                <option value="abv">{t('sortAbv')}</option>
+                            </select>
+                        </div>
+
+                        <div className="flex items-center gap-4">
+                            <span style={{ color: colors.textSecondary }} className="text-xs font-bold w-24">{t('scale')}</span>
+                            <input type="range" min="0" max="100" step="1" value={prepScale} onChange={e => setPrepScale(Number(e.target.value))} className="flex-1" />
+                            <span className="text-sm font-bold w-12 text-right">{prepScale}%</span>
+                        </div>
+                    </>
+                )}
+            </div>
+
+            {/* Live-Preview */}
+            <div style={{ borderColor: colors.border }} className="rounded-2xl border overflow-hidden">
+                <div style={{ backgroundColor: colors.bgSecondary, color: colors.textSecondary }} className="px-4 py-2 text-xs font-bold uppercase tracking-wider">
+                    {t('livePreview')}
+                </div>
+                <div className="p-6 overflow-x-auto bg-white">
+                    <div
+                        ref={previewRef}
+                        style={{
+                            transform: `scale(${activeScale / 100})`,
+                            transformOrigin: 'top center',
+                            width: activeScale > 0 ? `${10000 / activeScale}%` : '100%',
+                            backgroundImage: activeCardTab === 'bar' && barBgImage ? `url("${barBgImage}")` : 'none',
+                            backgroundSize: 'cover',
+                            backgroundPosition: 'center',
+                            padding: 32,
+                            borderRadius: 12
+                        }}
+                    >
+                        {activeCardTab === 'bar' ? (
+                            <div>
+                                <h2 style={{ fontFamily: barFontPrimary, color: barPrimaryColor, textAlign: 'center', fontSize: '2.5rem', marginBottom: 28 }}>
+                                    {bar.name}
+                                </h2>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 18 }}>
+                                    {sortedBarDrinks.map(drink => (
+                                        <div
+                                            key={drink.id}
+                                            style={{
+                                                background: `radial-gradient(circle, ${barCardBgColor}44 0%, ${barCardBgColor}22 85%)`,
+                                                border: `1px solid ${barSecondaryColor}`,
+                                                borderRadius: 10,
+                                                padding: 18
+                                            }}
+                                        >
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${barSecondaryColor}`, paddingBottom: 8, marginBottom: 10, gap: 12 }}>
+                                                <h3 style={{ fontFamily: barFontPrimary, color: barPrimaryColor, margin: 0, fontSize: '1.5rem' }}>{drink.name}</h3>
+                                                <div style={{ fontFamily: barFontSecondary, color: barSecondaryColor, fontSize: '0.9rem', fontWeight: 'bold' }}>
+                                                    {renderBarSlot1(drink)}
+                                                </div>
+                                            </div>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, fontSize: '0.95rem' }}>
+                                                <div style={{ flex: 1 }}>{renderBarSlot2(drink)}</div>
+                                                <div style={{ fontFamily: barFontSecondary, color: barSecondaryColor, fontSize: '0.85rem', textAlign: 'right' }}>
+                                                    {renderBarSlot3(drink)}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        ) : (
+                            <div>
+                                <h2 style={{ fontFamily: prepFontPrimary, textAlign: 'center', fontSize: '2rem', marginBottom: 24, color: '#1e1e1e' }}>
+                                    {bar.name} – {t('prepCardTab')}
+                                </h2>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 18 }}>
+                                    {sortedPrepDrinks.map(drink => (
+                                        <div key={drink.id} style={{ border: '1px solid #333333', borderRadius: 10, padding: 18, backgroundColor: '#f5f5f5' }}>
+                                            <h3 style={{ fontFamily: prepFontPrimary, margin: '0 0 10px 0', borderBottom: '1px solid #333333', paddingBottom: 6, color: '#1e1e1e' }}>
+                                                {drink.name}
+                                            </h3>
+                                            <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontFamily: prepFontSecondary, color: '#1e1e1e', fontSize: '0.95rem' }}>
+                                                {(drink.preparationSteps || []).map((step, i) => {
+                                                    const ingReq = (drink.ingredients || []).find(r => r.ingredientId === step.config?.ingredientId);
+                                                    const ing = ingredients.find(item => item.id === step.config?.ingredientId);
+                                                    const unit = ing?.unitType === 'fest' ? 'Stück' : (ingReq?.unit || defaultUnit);
+                                                    return (
+                                                        <li key={step.id || i} style={{ marginBottom: 4 }}>
+                                                            {i + 1}. <strong>{step.type}</strong> {ing ? `${ing.name}${ingReq ? ` (${ingReq.amount} ${unit})` : ''}` : ''}
+                                                        </li>
+                                                    );
+                                                })}
+                                            </ul>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
 const DEFAULT_CALCULATOR_PARAMS = {
     total_visitors: 50,
     non_alcoholic_visitors: 10,
