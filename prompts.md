@@ -164,3 +164,26 @@ Ich will in der angehängten App folgende Verbesserungen / Veränderungen vorneh
 - Im Event-Rechner soll ein Switch hinzugefügt werden, der Advanced-Settings toggled. Die folgenden Optionen im Event-Rechner sollen nur im Advanced-Modus sichtbar sein und sonst auf den jeweiligen default-Werten stehen: Peak Amplitude (default: 50), Peak Breite (default: 22), Peak Zeitpunkt (default: 55), avg Drinks/h (default: 1.5), Drink-Popularitäten (default: 50 bei allen).
 - Der Event-Rechner soll immer auf den letzten Einstellungen bleiben, wenn die App geschlossen wird oder woanders hin navigiert wird, soll man nicht alles neu einstellen müssen.
 Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+# PDF-Export-Rework-01
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+- statt einem Pop-Up soll die PDF-Export-Ansicht eine eigene Seite sein. Sie soll weiterhin von jeder Bar-Seite über den "Exportieren"-Button erreichbar sein. Auf der Seite kann dann, wie mit einem "Tab" zwischen Barkarte und Zubereitungskarte gewechselt werden. Es folgt die Beschreibung, wie die Seite je nach Auswahl des Tabs aussieht. Nicht mehr und nicht weniger als das soll jeweils zu sehen sein (explizit auch keine Einstellung zu Hoch-/Querformat). Für beide Kartenarten ist eine HTML Datei angehängt (mit einer Beispielimplementierung für Silvester). Diese soll in ein Layout umgewandelt werden, das nach den folgenden Optionen customised werden kann.
+- Optionen Barkarte (von oben nach unten):
+  - Farbschema: Primary (Überschrift und Kachel-Überschriften, also Drink Namen), Secondary (restlicher Text in den Kacheln) und Hintergrund (der Kacheln) jeweils mit HEX-Colourpicker.
+  - Schriftart: Primary (Überschrift und Kachel-Überschriften, also Drink Namen), Secondary (restlicher Text in den Kacheln) mit Dropdown
+  - Hintergrundbild: PNG/JPG/SVG entweder mit URL oder local file
+  - Extras: (jeweils mit 3-Way Switch - also in der Mitte auch möglich, wenn keine der beiden Optionen)
+    - Slot 1 (rechts oben, wo bei dem Beispiel "alkoholfrei" steht), default nur alkoholfrei: Alcometer (schon im HTML implementiert aber nicht eingebaut in die Kacheln) mit dem entsprechenden ABV des Drinks und Schrift alkoholfrei, wenn alkoholfrei / nur Schrift alkoholfrei, sonst nichts
+    - Slot 2 (links unten, wo bei dem Beispiel die Zutaten stehen), default Zutaten: Zutaten (ohne Mengenangaben, sortiert nach ABV, ohne feste Zutaten) / Beschreibung
+    - Slot 3 (rechts unten, wo bei dem Beispiel nichts steht), default nichts: Labels (der Drinks aus der Bar) / Glasgröße
+  - Sortierung: DropDown auswählbar zwischen alphabetisch (default) und ABV
+  - Skalierung: mit Slider von 0 bis 100% (1%-Schritte), Anzeige daneben, wie viel. Soll die Contents des PDF skalieren.
+- Optionen Zubereitungskarte (von oben nach unten):
+  - Schriftart: Primary (Überschrift und Kachel-Überschriften, also Drink Namen), Secondary (restlicher Text in den Kacheln) mit Dropdown
+  - Sortierung: DropDown auswählbar zwischen alphabetisch (default) und ABV
+  - Skalierung: mit Slider von 0 bis 100% (1%-Schritte), Anzeige daneben, wie viel. Soll die Contents des PDF skalieren.
+- Bei beiden soll unten ein Live-Preview angezeigt werden, das genau das anzeigt, was auch gespeichert wird. Wenn man auf "Exportieren" drückt soll nicht der "Drucken"-Dialog sondern direkt der normale "Speicher"-PopUp kommen, um ein PDF abzuspeichern.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+
+show in ingredients für zutaten

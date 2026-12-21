@@ -68,6 +68,28 @@ const translations = {
         showAbv: "Alkoholgehalt anzeigen",
         showLabels: "Labels anzeigen",
         exportBtn: "Als PDF Exportieren",
+        barCardTab: "Barkarte",
+        prepCardTab: "Zubereitungskarte",
+        colorScheme: "Farbschema",
+        primaryColor: "Primary (Überschrift & Drink-Namen)",
+        secondaryColor: "Secondary (Restlicher Text)",
+        cardBgColor: "Hintergrund (Kacheln)",
+        fontPrimary: "Schriftart Primary",
+        fontSecondary: "Schriftart Secondary",
+        backgroundImage: "Hintergrundbild (PNG/JPG/SVG)",
+        extras: "Extras",
+        slotTopRight: "Slot 1 (rechts oben)",
+        slotBottomLeft: "Slot 2 (links unten)",
+        slotBottomRight: "Slot 3 (rechts unten)",
+        alcometer: "Alcometer",
+        nonAlcoholicOnly: "Nur alkoholfrei",
+        ingredientsNoQty: "Zutaten (ohne Menge, nach ABV, ohne feste)",
+        glassSize: "Glasgröße",
+        sortOrder: "Sortierung",
+        sortAlphabetical: "Alphabetisch",
+        sortAbv: "ABV",
+        scale: "Skalierung",
+        livePreview: "Live-Vorschau",
         empty: "Noch keine Einträge vorhanden.",
         confirmDelete: "Wirklich löschen?",
         defaultUnit: "Standardeinheit",
@@ -744,6 +766,7 @@ const PageRouter = () => {
         case 'drinks': return <NestedView type="drinks" />;
         case 'bars': return <BarsView />;
         case 'barDetail': return <BarDetailView barId={currentPage.params.id} />;
+        case 'pdfExport': return <PdfExportView barId={currentPage.params.id} />;
         case 'eventCalculator': return <EventCalculatorView initialBarId={currentPage.params?.barId} />;
         default: return <HomeView />;
     }
