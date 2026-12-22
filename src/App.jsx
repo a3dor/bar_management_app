@@ -50,6 +50,12 @@ const translations = {
         withAlcohol: "mit Alkohol",
         barInventory: "Bar-Inventar",
         export: "Exportieren",
+        exportZip: "Exportieren als ZIP",
+        importZip: "Import from ZIP",
+        importZipSuccess: "Bar und neue Einträge wurden aus dem ZIP importiert.",
+        importZipError: "Fehler beim Importieren der ZIP-Datei.",
+        exportZipSuccess: "ZIP-Archiv wurde erfolgreich gespeichert.",
+        exportZipError: "Fehler beim Exportieren als ZIP.",
         missingWarning: "Fehlende Zutaten / Ausrüstung:",
         missingIngredients: "Fehlende Zutaten",
         missingEquipment: "Fehlende Ausrüstung",
@@ -1827,10 +1833,14 @@ const NestedView = ({ type }) => {
 };
 
 const BarsView = () => {
-    const { t, bars, setBars, navigate, setCustomConfirm, colors } = useContext(AppContext);
+    const {
+        t, bars, setBars, drinks, setDrinks, ingredients, setIngredients,
+        glasses, setGlasses, equipment, setEquipment, navigate, setCustomConfirm, colors
+    } = useContext(AppContext);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingBar, setEditingBar] = useState(null);
     const [form, setForm] = useState({ name: '', icon: 'Wine' });
+    const [statusMsg, setStatusMsg] = useState('');
 
     const openModal = (bar = null) => {
         setEditingBar(bar);
@@ -1860,12 +1870,62 @@ const BarsView = () => {
         });
     };
 
+    const mergeUniqueById = (existing, incoming) => {
+        const seen = new Set(existing.map(item => item.id));
+        const additions = (incoming || []).filter(item => item && item.id && !seen.has(item.id));
+        return [...existing, ...additions];
+    };
+
+    const handleImportZip = async () => {
+        setStatusMsg('');
+        try {
+            const { open } = await import('@tauri-apps/plugin-dialog');
+            const selected = await open({
+                multiple: false,
+                filters: [{ name: 'ZIP Archive', extensions: ['zip'] }]
+            });
+            if (!selected) return;
+            const zipPath = typeof selected === 'string' ? selected : selected.path;
+            if (!zipPath) return;
+
+            const imported = await invoke('import_bar_zip', { zipPath });
+
+            setIngredients(prev => mergeUniqueById(prev, imported.ingredients));
+            setGlasses(prev => mergeUniqueById(prev, imported.glasses));
+            setEquipment(prev => mergeUniqueById(prev, imported.equipment));
+
+            const normalizedDrinks = (imported.drinks || []).map(d => ({
+                ...d,
+                ingredients: Array.isArray(d.ingredientRefs) ? d.ingredientRefs : (d.ingredients || [])
+            }));
+            setDrinks(prev => mergeUniqueById(prev, normalizedDrinks));
+
+            const incomingBar = imported.bar;
+            const normalizedBar = {
+                ...incomingBar,
+                ingredientIds: incomingBar.ingredientIds || incomingBar.ingredientRefs || [],
+                equipmentIds: incomingBar.equipmentIds || incomingBar.equipmentRefs || [],
+                glassIds: incomingBar.glassIds || incomingBar.glassRefs || [],
+                drinkIds: incomingBar.drinkIds || incomingBar.drinkRefs || []
+            };
+            setBars(prev => mergeUniqueById(prev, [normalizedBar]));
+            setStatusMsg(t('importZipSuccess'));
+        } catch (err) {
+            console.error(err);
+            setStatusMsg(`${t('importZipError')} (${err?.message || err})`);
+        }
+    };
+
     return (
         <div className="max-w-4xl mx-auto">
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-2xl font-bold">{t('bars')}</h1>
-                <Button onClick={() => openModal()} icon={Plus}>{t('add')}</Button>
+                <div className="flex items-center gap-2">
+                    <Button variant="ghost" onClick={handleImportZip} icon={Download}>{t('importZip')}</Button>
+                    <Button onClick={() => openModal()} icon={Plus}>{t('add')}</Button>
+                </div>
             </div>
+            {statusMsg && <p style={{ color: colors.accent }} className="text-sm font-semibold mb-4">{statusMsg}</p>}
 
             {bars.length === 0 && <p className="opacity-50 text-center py-8">{t('empty')}</p>}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1982,6 +2042,54 @@ const BarDetailView = ({ barId }) => {
                 <div className="flex items-center gap-2">
                     <Button onClick={() => navigate('eventCalculator', { barId: bar.id })} icon={Calculator}>{t('eventCalculator')}</Button>
                     <Button onClick={() => setExportModalOpen(true)} icon={Download}>{t('export')}</Button>
+                    <Button
+                        variant="ghost"
+                        onClick={async () => {
+                            try {
+                                const { save } = await import('@tauri-apps/plugin-dialog');
+                                const safeName = (bar.name || 'bar').replace(/[^a-zA-Z0-9_-]+/g, '_');
+                                const targetPath = await save({
+                                    defaultPath: `${safeName}.zip`,
+                                    filters: [{ name: 'ZIP Archive', extensions: ['zip'] }]
+                                });
+                                if (!targetPath) return;
+
+                                const barDrinks = drinks.filter(d => (bar.drinkIds || []).includes(d.id));
+                                const referencedIngIds = new Set(bar.ingredientIds || []);
+                                barDrinks.forEach(d => (d.ingredients || []).forEach(r => {
+                                    if (r?.ingredientId) referencedIngIds.add(r.ingredientId);
+                                }));
+
+                                const barIngredients = ingredients.filter(i => referencedIngIds.has(i.id));
+                                const barGlasses = glasses.filter(g => (bar.glassIds || []).includes(g.id));
+                                const barEquipment = equipment.filter(e => (bar.equipmentIds || []).includes(e.id));
+
+                                const barForExport = {
+                                    ...bar,
+                                    drinkRefs: bar.drinkIds || [],
+                                    ingredientRefs: bar.ingredientIds || [],
+                                    glassRefs: bar.glassIds || [],
+                                    equipmentRefs: bar.equipmentIds || []
+                                };
+
+                                await invoke('export_bar_zip', {
+                                    request: {
+                                        zipPath: targetPath,
+                                        bar: barForExport,
+                                        drinks: barDrinks,
+                                        ingredients: barIngredients,
+                                        glasses: barGlasses,
+                                        equipment: barEquipment
+                                    }
+                                });
+                            } catch (err) {
+                                console.error(t('exportZipError'), err);
+                            }
+                        }}
+                        icon={Download}
+                    >
+                        {t('exportZip')}
+                    </Button>
                 </div>
             </div>
 

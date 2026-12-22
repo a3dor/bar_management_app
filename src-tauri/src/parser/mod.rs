@@ -391,3 +391,162 @@ pub fn load_app_bmas(app: AppHandle) -> Result<bmas::AppStorageMeta, String> {
     let base_dir = crate::storage::get_app_data_dir(&app)?;
     BmasParser::load_meta(&base_dir)
 }
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BarZipExportRequest {
+    pub zip_path: String,
+    pub bar: Value,
+    #[serde(default)]
+    pub drinks: Vec<Value>,
+    #[serde(default)]
+    pub ingredients: Vec<Value>,
+    #[serde(default)]
+    pub glasses: Vec<Value>,
+    #[serde(default)]
+    pub equipment: Vec<Value>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BarZipImportResult {
+    pub bar: Value,
+    pub drinks: Vec<Value>,
+    pub ingredients: Vec<Value>,
+    pub glasses: Vec<Value>,
+    pub equipment: Vec<Value>,
+}
+
+fn write_zip_item<P: BmaParser<Item = Value>>(
+    writer: &mut zip::ZipWriter<fs::File>,
+    options: zip::write::SimpleFileOptions,
+    item: &Value,
+) -> Result<(), String> {
+    let id = P::extract_id(item)?;
+    let safe_id = sanitize_id(&id)?;
+    let archive_path = format!("{}/{}.{}", P::subdir(), safe_id, P::extension());
+    writer
+        .start_file(archive_path, options)
+        .map_err(|e| format!("ZIP-Eintrag fehlgeschlagen: {e}"))?;
+    let json = serde_json::to_string_pretty(item)
+        .map_err(|e| format!("Serialisierung fehlgeschlagen: {e}"))?;
+    std::io::Write::write_all(writer, json.as_bytes())
+        .map_err(|e| format!("Schreiben ins ZIP fehlgeschlagen: {e}"))
+}
+
+#[tauri::command]
+pub fn export_bar_zip(app: AppHandle, request: BarZipExportRequest) -> Result<(), String> {
+    let base_dir = crate::storage::get_app_data_dir(&app)?;
+    let target_path = PathBuf::from(&request.zip_path);
+    if let Some(parent) = target_path.parent() {
+        ensure_dir(parent)?;
+    }
+
+    // Sicherstellen, dass die .bmab-Datei auch im App-Verzeichnis aktuell ist
+    BmabParser::save_item(&base_dir, &request.bar)?;
+
+    let file = fs::File::create(&target_path)
+        .map_err(|e| format!("ZIP-Datei konnte nicht erstellt werden: {e}"))?;
+    let mut writer = zip::ZipWriter::new(file);
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+
+    write_zip_item::<BmabParser>(&mut writer, options, &request.bar)?;
+    for d in &request.drinks {
+        write_zip_item::<BmadParser>(&mut writer, options, d)?;
+    }
+    for i in &request.ingredients {
+        write_zip_item::<BmaiParser>(&mut writer, options, i)?;
+    }
+    for g in &request.glasses {
+        write_zip_item::<BmagParser>(&mut writer, options, g)?;
+    }
+    for e in &request.equipment {
+        write_zip_item::<BmaeParser>(&mut writer, options, e)?;
+    }
+
+    writer
+        .finish()
+        .map_err(|e| format!("ZIP-Archiv konnte nicht abgeschlossen werden: {e}"))?;
+    Ok(())
+}
+
+fn safe_zip_subdir_and_ext(name: &str) -> Option<(&'static str, &'static str)> {
+    let normalized = name.replace('\\', "/");
+    let parts: Vec<&str> = normalized.split('/').filter(|p| !p.is_empty()).collect();
+    if parts.len() != 2 {
+        return None;
+    }
+    match parts[0] {
+        "bars" if parts[1].to_ascii_lowercase().ends_with(".bmab") => Some(("bars", "bmab")),
+        "drinks" if parts[1].to_ascii_lowercase().ends_with(".bmad") => Some(("drinks", "bmad")),
+        "ingredients" if parts[1].to_ascii_lowercase().ends_with(".bmai") => Some(("ingredients", "bmai")),
+        "glasses" if parts[1].to_ascii_lowercase().ends_with(".bmag") => Some(("glasses", "bmag")),
+        "equipment" if parts[1].to_ascii_lowercase().ends_with(".bmae") => Some(("equipment", "bmae")),
+        _ => None,
+    }
+}
+
+#[tauri::command]
+pub fn import_bar_zip(app: AppHandle, zip_path: String) -> Result<BarZipImportResult, String> {
+    let base_dir = crate::storage::get_app_data_dir(&app)?;
+    let file = fs::File::open(&zip_path)
+        .map_err(|e| format!("ZIP-Datei konnte nicht geöffnet werden: {e}"))?;
+    let mut archive = zip::ZipArchive::new(file)
+        .map_err(|e| format!("Ungültiges ZIP-Archiv: {e}"))?;
+
+    let mut bars = Vec::new();
+    let mut drinks = Vec::new();
+    let mut ingredients = Vec::new();
+    let mut glasses = Vec::new();
+    let mut equipment = Vec::new();
+
+    for i in 0..archive.len() {
+        let mut entry = archive
+            .by_index(i)
+            .map_err(|e| format!("ZIP-Eintrag {i} fehlerhaft: {e}"))?;
+        if entry.is_dir() {
+            continue;
+        }
+        let name = entry
+            .name()
+            .map_err(|e| format!("ZIP-Dateiname konnte nicht gelesen werden: {e}"))?
+            .into_owned();
+        if name.contains("..") {
+            return Err(format!("Unsicherer ZIP-Pfad abgelehnt: {name}"));
+        }
+        let Some((subdir, _)) = safe_zip_subdir_and_ext(&name) else {
+            continue;
+        };
+
+        let content = std::io::read_to_string(&mut entry)
+            .map_err(|e| format!("Fehler beim Lesen von {name}: {e}"))?;
+        let value: Value = serde_json::from_str(&content)
+            .map_err(|e| format!("Fehler beim Parsen von {name}: {e}"))?;
+
+        match subdir {
+            "bars" => bars.push(value),
+            "drinks" => drinks.push(value),
+            "ingredients" => ingredients.push(value),
+            "glasses" => glasses.push(value),
+            "equipment" => equipment.push(value),
+            _ => {}
+        }
+    }
+
+    let bar = bars
+        .into_iter()
+        .next()
+        .ok_or_else(|| "Keine .bmab-Bar im ZIP-Archiv gefunden.".to_string())?;
+
+    // Bar im lokalen bars/-Verzeichnis speichern
+    BmabParser::save_item(&base_dir, &bar)?;
+
+    Ok(BarZipImportResult {
+        bar,
+        drinks,
+        ingredients,
+        glasses,
+        equipment,
+    })
+}
