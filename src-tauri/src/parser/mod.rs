@@ -26,6 +26,8 @@ pub trait BmaParser {
     fn extension() -> &'static str;
     fn subdir() -> &'static str;
     fn extract_id(item: &Self::Item) -> Result<String, String>;
+    fn encode_item(item: &Self::Item) -> Result<Vec<u8>, String>;
+    fn decode_item(bytes: &[u8]) -> Result<Self::Item, String>;
 
     fn file_path(base_dir: &Path, id: &str) -> Result<PathBuf, String> {
         let safe_id = sanitize_id(id)?;
@@ -38,16 +40,15 @@ pub trait BmaParser {
         let dir = base_dir.join(Self::subdir());
         ensure_dir(&dir)?;
         let path = Self::file_path(base_dir, &id)?;
-        let content = serde_json::to_string_pretty(item)
-            .map_err(|e| format!("Fehler beim Serialisieren von {id}: {e}"))?;
-        write_atomic(&path, &content)?;
+        let bytes = Self::encode_item(item)?;
+        write_atomic_bytes(&path, &bytes)?;
         Ok(path)
     }
 
     fn load_item(path: &Path) -> Result<Self::Item, String> {
-        let raw = fs::read_to_string(path)
+        let raw = fs::read(path)
             .map_err(|e| format!("Fehler beim Lesen von {}: {e}", path.display()))?;
-        serde_json::from_str(&raw)
+        Self::decode_item(&raw)
             .map_err(|e| format!("Fehler beim Parsen von {}: {e}", path.display()))
     }
 
@@ -123,6 +124,10 @@ pub(crate) fn sanitize_id(id: &str) -> Result<String, String> {
 
 /// Schreibt Dateien über eine Temp-Datei im selben Verzeichnis (verhindert korrupte Dateien).
 pub(crate) fn write_atomic(target: &Path, content: &str) -> Result<(), String> {
+    write_atomic_bytes(target, content.as_bytes())
+}
+
+pub(crate) fn write_atomic_bytes(target: &Path, bytes: &[u8]) -> Result<(), String> {
     let parent = target
         .parent()
         .ok_or_else(|| format!("Kein Elternverzeichnis für {}", target.display()))?;
@@ -134,7 +139,7 @@ pub(crate) fn write_atomic(target: &Path, content: &str) -> Result<(), String> {
         .unwrap_or("data.tmp");
     let tmp_path = parent.join(format!(".{file_name}.tmp.{}", std::process::id()));
 
-    fs::write(&tmp_path, content)
+    fs::write(&tmp_path, bytes)
         .map_err(|e| format!("Fehler beim Schreiben der Temp-Datei {}: {e}", tmp_path.display()))?;
 
     if target.exists() {
@@ -148,6 +153,168 @@ pub(crate) fn write_atomic(target: &Path, content: &str) -> Result<(), String> {
         let _ = fs::remove_file(&tmp_path);
         format!("Fehler beim Ersetzen von {}: {e}", target.display())
     })
+}
+
+pub(crate) struct BinWriter(Vec<u8>);
+
+impl BinWriter {
+    pub fn new(magic: &[u8; 4], version: u16) -> Self {
+        let mut buf = Vec::with_capacity(128);
+        buf.extend_from_slice(magic);
+        buf.extend_from_slice(&version.to_le_bytes());
+        Self(buf)
+    }
+
+    pub fn write_u8(&mut self, v: u8) {
+        self.0.push(v);
+    }
+
+    pub fn write_u32(&mut self, v: u32) {
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
+
+    pub fn write_f64(&mut self, v: f64) {
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
+
+    pub fn write_str(&mut self, s: &str) {
+        let bytes = s.as_bytes();
+        self.write_u32(bytes.len() as u32);
+        self.0.extend_from_slice(bytes);
+    }
+
+    pub fn write_opt_str(&mut self, s: Option<&str>) {
+        match s {
+            Some(v) => {
+                self.write_u8(1);
+                self.write_str(v);
+            }
+            None => self.write_u8(0),
+        }
+    }
+
+    pub fn write_opt_f64(&mut self, v: Option<f64>) {
+        match v {
+            Some(n) => {
+                self.write_u8(1);
+                self.write_f64(n);
+            }
+            None => self.write_u8(0),
+        }
+    }
+
+    pub fn write_str_list(&mut self, items: &[String]) {
+        self.write_u32(items.len() as u32);
+        for item in items {
+            self.write_str(item);
+        }
+    }
+
+    pub fn finish_with_checksum(mut self) -> Vec<u8> {
+        let checksum = fnv1a_64(&self.0);
+        self.0.extend_from_slice(&checksum.to_le_bytes());
+        self.0
+    }
+}
+
+pub(crate) struct BinReader<'a> {
+    data: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> BinReader<'a> {
+    pub fn new(bytes: &'a [u8], expected_magic: &[u8; 4]) -> Result<Self, String> {
+        if bytes.len() < 14 {
+            return Err("Binärdatei ist zu kurz.".to_string());
+        }
+        if &bytes[0..4] != expected_magic {
+            return Err("Ungültiger Magic-Header.".to_string());
+        }
+        let payload_end = bytes.len() - 8;
+        let expected_sum = u64::from_le_bytes(bytes[payload_end..].try_into().unwrap());
+        let actual_sum = fnv1a_64(&bytes[..payload_end]);
+        if expected_sum != actual_sum {
+            return Err("Prüfsumme stimmt nicht überein (Datei beschädigt).".to_string());
+        }
+        let _version = u16::from_le_bytes(bytes[4..6].try_into().unwrap());
+        Ok(Self {
+            data: &bytes[..payload_end],
+            pos: 6,
+        })
+    }
+
+    pub fn read_u8(&mut self) -> Result<u8, String> {
+        if self.pos >= self.data.len() {
+            return Err("Unerwartetes Dateiende (u8).".to_string());
+        }
+        let v = self.data[self.pos];
+        self.pos += 1;
+        Ok(v)
+    }
+
+    pub fn read_u32(&mut self) -> Result<u32, String> {
+        if self.pos + 4 > self.data.len() {
+            return Err("Unerwartetes Dateiende (u32).".to_string());
+        }
+        let v = u32::from_le_bytes(self.data[self.pos..self.pos + 4].try_into().unwrap());
+        self.pos += 4;
+        Ok(v)
+    }
+
+    pub fn read_f64(&mut self) -> Result<f64, String> {
+        if self.pos + 8 > self.data.len() {
+            return Err("Unerwartetes Dateiende (f64).".to_string());
+        }
+        let v = f64::from_le_bytes(self.data[self.pos..self.pos + 8].try_into().unwrap());
+        self.pos += 8;
+        Ok(v)
+    }
+
+    pub fn read_str(&mut self) -> Result<String, String> {
+        let len = self.read_u32()? as usize;
+        if self.pos + len > self.data.len() {
+            return Err("Unerwartetes Dateiende (str).".to_string());
+        }
+        let s = std::str::from_utf8(&self.data[self.pos..self.pos + len])
+            .map_err(|e| format!("Ungültiges UTF-8: {e}"))?
+            .to_owned();
+        self.pos += len;
+        Ok(s)
+    }
+
+    pub fn read_opt_str(&mut self) -> Result<Option<String>, String> {
+        match self.read_u8()? {
+            0 => Ok(None),
+            1 => Ok(Some(self.read_str()?)),
+            tag => Err(format!("Ungültiges Option-Flag: {tag}")),
+        }
+    }
+
+    pub fn read_opt_f64(&mut self) -> Result<Option<f64>, String> {
+        match self.read_u8()? {
+            0 => Ok(None),
+            1 => Ok(Some(self.read_f64()?)),
+            tag => Err(format!("Ungültiges Option-Flag: {tag}")),
+        }
+    }
+
+    pub fn read_str_list(&mut self) -> Result<Vec<String>, String> {
+        let count = self.read_u32()? as usize;
+        let mut list = Vec::with_capacity(count);
+        for _ in 0..count {
+            list.push(self.read_str()?);
+        }
+        Ok(list)
+    }
+}
+
+pub(crate) fn fnv1a_64(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for &b in bytes {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
 }
 
 fn sync_dir_ids<P: BmaParser<Item = Value>>(
@@ -428,10 +595,18 @@ fn write_zip_item<P: BmaParser<Item = Value>>(
     writer
         .start_file(archive_path, options)
         .map_err(|e| format!("ZIP-Eintrag fehlgeschlagen: {e}"))?;
-    let json = serde_json::to_string_pretty(item)
+    let bytes = P::encode_item(item)
         .map_err(|e| format!("Serialisierung fehlgeschlagen: {e}"))?;
-    std::io::Write::write_all(writer, json.as_bytes())
+    std::io::Write::write_all(writer, &bytes)
         .map_err(|e| format!("Schreiben ins ZIP fehlgeschlagen: {e}"))
+}
+
+fn decode_zip_entry<P: BmaParser<Item = Value>>(bytes: &[u8], name: &str) -> Result<Value, String> {
+    if let Ok(val) = P::decode_item(bytes) {
+        return Ok(val);
+    }
+    serde_json::from_slice(bytes)
+        .map_err(|e| format!("Fehler beim Parsen von {name}: {e}"))
 }
 
 #[tauri::command]
@@ -519,10 +694,18 @@ pub fn import_bar_zip(app: AppHandle, zip_path: String) -> Result<BarZipImportRe
             continue;
         };
 
-        let content = std::io::read_to_string(&mut entry)
+        let mut raw = Vec::new();
+        std::io::Read::read_to_end(&mut entry, &mut raw)
             .map_err(|e| format!("Fehler beim Lesen von {name}: {e}"))?;
-        let value: Value = serde_json::from_str(&content)
-            .map_err(|e| format!("Fehler beim Parsen von {name}: {e}"))?;
+
+        let value = match subdir {
+            "bars" => decode_zip_entry::<BmabParser>(&raw, &name)?,
+            "drinks" => decode_zip_entry::<BmadParser>(&raw, &name)?,
+            "ingredients" => decode_zip_entry::<BmaiParser>(&raw, &name)?,
+            "glasses" => decode_zip_entry::<BmagParser>(&raw, &name)?,
+            "equipment" => decode_zip_entry::<BmaeParser>(&raw, &name)?,
+            _ => continue,
+        };
 
         match subdir {
             "bars" => bars.push(value),
