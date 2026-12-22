@@ -2,21 +2,18 @@ use std::fs;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 
-/// Hilfsfunktion, um den Pfad zur Speicherdatei zu generieren
-fn get_storage_file(app: &AppHandle) -> Result<PathBuf, String> {
-    // Gibt das OS-spezifische App-Data Verzeichnis zurück (Tauri v2)
-    let mut path = app
+/// Hilfsfunktion, um das App-Data-Verzeichnis (inkl. Unterordner) bereitzustellen
+pub(crate) fn get_app_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let path = app
         .path()
         .app_data_dir()
         .map_err(|e| format!("Fehler beim Abrufen des App-Data-Verzeichnisses: {}", e))?;
 
-    // Verzeichnis erstellen, falls es noch nicht existiert
     if !path.exists() {
         fs::create_dir_all(&path)
             .map_err(|e| format!("Fehler beim Erstellen des Verzeichnisses: {}", e))?;
     }
 
-    path.push("bar_book_data.json");
     Ok(path)
 }
 
