@@ -404,13 +404,35 @@ export default function App() {
         });
     }, []);
 
-    // 2. Daten automatisch speichern, wenn sich Zustände ändern
+    // 2. Daten automatisch über .bmas + Sektionsdateien (.bmad, .bmae, .bmag, .bmai, .bmab) speichern
     useEffect(() => {
         if (!isLoaded) return; // Nicht speichern, bevor die Daten geladen wurden
 
+        const drinksForParser = drinks.map(d => ({
+            ...d,
+            ingredientRefs: (d.ingredients || []).map(r => ({
+                ingredientId: r.ingredientId,
+                amount: r.amount,
+                unit: r.unit,
+                amountMl: r.amountMl,
+                amountOz: r.amountOz
+            }))
+        }));
+
+        const barsForParser = bars.map(b => ({
+            ...b,
+            drinkRefs: b.drinkIds || [],
+            ingredientRefs: b.ingredientIds || [],
+            glassRefs: b.glassIds || [],
+            equipmentRefs: b.equipmentIds || []
+        }));
+
         const stateToSave = {
             lang, theme, defaultUnit, equipment, glasses,
-            categories, ingredients, drinks, bars, labelColors, calculatorState
+            categories, ingredients,
+            drinks: drinksForParser,
+            bars: barsForParser,
+            labelColors, calculatorState
         };
 
         invoke('save_state', { stateJson: JSON.stringify(stateToSave) })
