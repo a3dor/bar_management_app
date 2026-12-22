@@ -145,8 +145,9 @@ pub fn load_state(app: AppHandle) -> Result<String, String> {
 pub async fn save_pdf_with_dialog(
     app: tauri::AppHandle,
     default_file_name: String,
-    html_content: String,
+    pdf_base64: String,
 ) -> Result<Option<String>, String> {
+    use base64::Engine;
     use tauri_plugin_dialog::DialogExt;
 
     let file_path = app
@@ -161,9 +162,15 @@ pub async fn save_pdf_with_dialog(
     };
 
     let target = path.as_path().ok_or_else(|| "Ungültiger Pfad".to_string())?;
-    // Schreibt den gerenderten Export-Inhalt als HTML/PDF-Artefakt an den gewählten Zielpfad;
-    // für natives WebView2-PrintToPdf-Rendering kann hier alternativ ein Headless-Webview-PrintHook angebunden werden.
-    std::fs::write(target, html_content.as_bytes()).map_err(|e| e.to_string())?;
+    let pdf_bytes = base64::engine::general_purpose::STANDARD
+        .decode(pdf_base64.trim())
+        .map_err(|e| format!("Ungültige PDF-Daten (Base64): {}", e))?;
+
+    if !pdf_bytes.starts_with(b"%PDF-") {
+        return Err("Die übergebenen Daten sind kein gültiges PDF.".to_string());
+    }
+
+    std::fs::write(target, pdf_bytes).map_err(|e| e.to_string())?;
 
     Ok(Some(target.to_string_lossy().to_string()))
 }

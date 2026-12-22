@@ -195,5 +195,10 @@ Ich will in der angehängten App folgende Verbesserungen / Veränderungen vorneh
 - Optionen Barkarte: Wenn sowohl Slot 2 als auch Slot 3 deaktiviert sind (also beide Switches in der Mitte sind), soll sowohl die Separator-Linie, als auch der untere Teil der Kacheln entfernt werden (es steht dann nur noch der Titel des Drinks und opt. Slot 1 da). Wichtig hier: Dann soll der obere Part auch vertikal in der Mitte stehen.
 Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
 
+# PDF-Export-Rework-03
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+Momentan ist der tatsächliche Export fehlerhaft. Wenn man auf "Exportieren" drückt, kann man die Datei zwar, wie gefordert, abspeichern, aber sie lässt sich nicht öffnen. Jedes Programm sagt mir, dass die Datei corrupted ist und nicht gefixed werden kann. Wenn ich die Dateinamenerweiterung auf HTML ändere, lässt sich die Datei öffnen (sie hat zwar offensichtlicherweise nicht das eingestellte Hintergrundbild). Ich sehe auch, dass momentan tatsächlich alles einfach als HTML geparsed wird. Die Ausgabe soll ein nach den Einstellungen angepasstes PDF (sh. angehängte Beispiele) sein. Wichtig ist, dass das erstellte PDF genau so formatiert und gestyled ist, wie das HTML template (das ist der Kern dieses Exports, ein styled PDF zu bekommen, das dem angehängten HTML template folgt). Essenziell soll es sein, als hätte man das HTML template mit diesen Eingaben ausgedruckt.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
 
 show in ingredients für zutaten

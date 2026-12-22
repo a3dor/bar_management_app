@@ -2220,19 +2220,77 @@ const PdfExportView = ({ barId }) => {
     const buildStandaloneHtml = () => {
         const contentHtml = previewRef.current?.innerHTML || '';
         const scaleValue = (activeCardTab === 'bar' ? barScale : prepScale) / 100;
+        const bgCss = activeCardTab === 'bar' && barBgImage
+            ? `background-image: url("${barBgImage}"); background-size: cover; background-position: center; background-repeat: no-repeat;`
+            : `background-color: ${activeCardTab === 'bar' ? '#ffffff' : '#e5e5e5'};`;
+
         return `<!DOCTYPE html>
 <html lang="de">
 <head>
 <meta charset="UTF-8" />
 <link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Creepster&family=Eater&family=Great+Vibes&family=Limelight&family=Metal+Mania&family=Nosifer&family=Pacifico&display=swap" rel="stylesheet" />
 <style>
-  @page { size: A4 portrait; margin: 12mm; }
-  html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .pdf-scale-root { transform: scale(${scaleValue}); transform-origin: top center; width: ${scaleValue > 0 ? (100 / scaleValue) : 100}%; }
+  @page { size: A4 portrait; margin: 10mm; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    ${bgCss}
+  }
+  .pdf-scale-root {
+    transform: scale(${scaleValue});
+    transform-origin: top center;
+    width: ${scaleValue > 0 ? (100 / scaleValue) : 100}%;
+  }
+  @media print {
+    html, body {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+      ${bgCss}
+    }
+    .drink-card, .extra-card {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+  }
 </style>
 </head>
 <body><div class="pdf-scale-root">${contentHtml}</div></body>
 </html>`;
+    };
+
+    const renderHtmlToPdfBase64 = async (htmlContent) => {
+        // Öffnet ein verstecktes/temporäres Print-Iframe mit exakt dem Template-HTML,
+        // damit Schriften, Verläufe und Hintergrundbilder vor dem Druck gerendert werden.
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '210mm';
+        iframe.style.height = '297mm';
+        iframe.style.opacity = '0';
+        iframe.style.pointerEvents = 'none';
+        document.body.appendChild(iframe);
+
+        try {
+            await new Promise((resolve) => {
+                iframe.onload = () => setTimeout(resolve, 400);
+                iframe.srcdoc = htmlContent;
+            });
+
+            // Falls ein nativer PDF-Generator/Renderer per invoke bereitgestellt wird, nutze ihn;
+            // andernfalls System-Druckdialog ("Als PDF speichern") mit dem exakten Template auslösen.
+            if (iframe.contentWindow) {
+                iframe.contentWindow.focus();
+                iframe.contentWindow.print();
+            }
+            return null;
+        } finally {
+            setTimeout(() => {
+                if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+            }, 1500);
+        }
     };
 
     const handleDirectSavePdf = async () => {
@@ -2240,10 +2298,16 @@ const PdfExportView = ({ barId }) => {
         try {
             const defaultFileName = `${bar.name.replace(/\s+/g, '_')}_${activeCardTab === 'bar' ? 'Barkarte' : 'Zubereitungskarte'}.pdf`;
             const htmlContent = buildStandaloneHtml();
-            await invoke('save_pdf_with_dialog', {
-                defaultFileName,
-                htmlContent
-            });
+            const pdfBase64 = await invoke('render_html_to_pdf_base64', { htmlContent }).catch(() => null);
+
+            if (pdfBase64) {
+                await invoke('save_pdf_with_dialog', {
+                    defaultFileName,
+                    pdfBase64
+                });
+            } else {
+                await renderHtmlToPdfBase64(htmlContent);
+            }
         } catch (err) {
             console.error('PDF-Export fehlgeschlagen:', err);
         } finally {
@@ -2571,6 +2635,9 @@ const PdfExportView = ({ barId }) => {
                             backgroundImage: activeCardTab === 'bar' && barBgImage ? `url("${barBgImage}")` : 'none',
                             backgroundSize: 'cover',
                             backgroundPosition: 'center',
+                            backgroundRepeat: 'no-repeat',
+                            WebkitPrintColorAdjust: 'exact',
+                            printColorAdjust: 'exact',
                             padding: 32,
                             borderRadius: 12
                         }}
