@@ -164,3 +164,26 @@ Ich will in der angehängten App folgende Verbesserungen / Veränderungen vorneh
 - Im Event-Rechner soll ein Switch hinzugefügt werden, der Advanced-Settings toggled. Die folgenden Optionen im Event-Rechner sollen nur im Advanced-Modus sichtbar sein und sonst auf den jeweiligen default-Werten stehen: Peak Amplitude (default: 50), Peak Breite (default: 22), Peak Zeitpunkt (default: 55), avg Drinks/h (default: 1.5), Drink-Popularitäten (default: 50 bei allen).
 - Der Event-Rechner soll immer auf den letzten Einstellungen bleiben, wenn die App geschlossen wird oder woanders hin navigiert wird, soll man nicht alles neu einstellen müssen.
 Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+# Storage-Rework-01
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+Aktuell wird die gesamte App als JSON file abgespeichert. Es sollen nun eigene Dateitypen für die einzelnen Sektionen implementiert werden:
+- .bmad (Bar Management App Drinks): Jeder Drink, der erstellt wird, soll in einem solchen Dateityp abgespeichert werden. Dabei müssen die einzelnen Zutaten über deren IDs referenziert werden. Die Dateinamen sollen die eindeutigen IDs der Drinks sein. Alle drinks sollen im Unterverzeichnis "drinks" gespeichert sein.
+- .bmae (Bar Management App Equipment): Jedes equipment-Item, das erstellt wird, soll in einem solchen Dateityp abgespeichert werden. Die Dateinamen sollen die eindeutigen IDs der equipment-Items sein. Alle equipment-Items sollen im Unterverzeichnis "equipment" gespeichert sein.
+- .bmag (Bar Management App Glasses): Jedes Glas, das erstellt wird, soll in einem solchen Dateityp abgespeichert werden. Die Dateinamen sollen die eindeutigen IDs der Gläser sein. Alle Gläser sollen im Unterverzeichnis "glasses" gespeichert sein.
+- .bmai (Bar Management App Ingredients): Jede Zutat, die erstellt wird, soll in einem solchen Dateityp abgespeichert werden. Die Dateinamen sollen die eindeutigen IDs der Zutaten sein. Alle Zutaten sollen im Unterverzeichnis "ingredients" gespeichert sein.
+- .bmab (Bar Management App Bars): Jede Bar, der erstellt wird, soll in einem solchen Dateityp abgespeichert werden. Dazu müssen natürlich enthaltene Drinks, Zutaten, Gläser und Equipment über deren IDs referenziert werden. Die Dateinamen sollen die eindeutigen IDs der Bars sein. Alle Bars sollen im Unterverzeichnis "bars" gespeichert sein.
+Es soll noch ein sechster Dateityp angelegt werden, der alle für den Betrieb der App, wie er gerade ist notwendigen Informationen abspeichert. Dieser Dateityp soll .bmas (Bar Management App Storage) heißen.
+Vorzugsweise besteht dann das App-Verzeichnis aus den folgenden Inhalten: Ordner drinks, ingredients, equipment, glasses, bars und einer Datei App.bmas (wenn es besser ist, kann es auch mehrere .bmas Dateien geben).
+Alle Parser sollen jeweils in einer neuen rust-Datei implementiert werden (es wird einen Unterordner parser geben, mit einem Interface, das tauri-commands zur Verfügung stellt und sonst jeweils eigene Implementierungsdateien).
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+# Storage-Rework-01.1
+Gib mir jetzt eine (auf Linux und Windows funktionierende), zu deinen bisherigen Änderungen passende, Implementierung aller parser Dateien (parser/mod.rs, parser/bmad.rs, parser/bmae.rs, parser/bmag.rs, parser/bmai.rs, parser/bmab.rs, parser/bmas.rs) nach den oben beschriebenen Anforderungen und wenn nötig Änderungen an anderen Dateien.
+
+# Storage-Rework-02
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+Es soll möglich sein, automatisiert Bars zu exportieren und importieren. Prinzipiell soll man in der Ansicht einer Bar neben dem aktuellen "Exportieren" Button einen weiteren "Exportieren als ZIP" Button haben. Dieser öffnet dann einen normalen System-Speichern-Dialog, um das ZIP-Archiv der Bar zu speichern. In dem Archiv soll die entsprechende .bmab Datei und in entsprechenden Unterordnern alle Drinks, Zutaten, Gläser und Equipment vorhanden sein, die zu der Bar gehören.
+In der Ansicht, wo alle Bars gelistet sind, soll oben rechts ein neuer "Import from ZIP"-Button eingerichtet werden, bei dem man eine ZIP-Datei des oben beschriebenen Formats auswählen und importieren kann. Die angehängten Drinks, Zutaten, Gläser und Equipment werden dann mit den schon in der App vorhandenen abgeglichen (und Duplikate ignoriert). Alle Nicht-Duplikate werden dann in die App übernommen und die entsprechende .bmab Bar auch.
+Du kannst davon ausgehen, dass alle nicht vorhandenen Implementierungen von parsern so sind, wie Du sie oben implementiert hast.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
