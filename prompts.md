@@ -182,7 +182,17 @@ Ich will in der angehängten App folgende Verbesserungen / Veränderungen vorneh
   - Schriftart: Primary (Überschrift und Kachel-Überschriften, also Drink Namen), Secondary (restlicher Text in den Kacheln) mit Dropdown
   - Sortierung: DropDown auswählbar zwischen alphabetisch (default) und ABV
   - Skalierung: mit Slider von 0 bis 100% (1%-Schritte), Anzeige daneben, wie viel. Soll die Contents des PDF skalieren.
-- Bei beiden soll unten ein Live-Preview angezeigt werden, das genau das anzeigt, was auch gespeichert wird. Wenn man auf "Exportieren" drückt soll nicht der "Drucken"-Dialog sondern direkt der normale "Speicher"-PopUp kommen, um ein PDF abzuspeichern.
+- Bei beiden soll unten ein Live-Preview angezeigt werden, das genau das anzeigt, was auch gespeichert wird. Wenn man auf "Exportieren" drückt soll nicht der "Drucken"-Dialog, sondern direkt der normale "Speicher"-PopUp kommen, um ein PDF abzuspeichern.
+Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
+
+# PDF-Export-Rework-02
+Ich will in der angehängten App folgende Verbesserungen / Veränderungen vornehmen:
+- Bei der PDF-Export-Ansicht sollen die folgenden Änderungen an den beiden Karten vorgenommen werden:
+- Bei beiden soll der Skalierungs-Slider neben dem Sortierungs-DropDown sein. Außerdem stimmt momentan der Slider nicht mit dem App-Theme überein (gute Version der Slider findet sich beim Event-Calculator).
+- Für beide Karten soll die Überschrift (also im Beispiel Silvester 2026 - ...karte) größer sein. In der Zubereitungskarte sind die Drink-Überschriften auch etwas zu klein.
+- Bei beiden kann die Box mit den Optionen und dem Live-Preview etwas breiter sein.
+- Optionen Zubereitungskarte: statt POUR / SHAKE / STIR sollen die jeweiligen farbigen Icons vor die Zutaten gestellt werden (sh. HTML-Beispiel). Außerdem sollen sie nicht nummeriert sein. Dabei gilt: SHAKE kommt vor STIR kommt vor POUR kommt vor GARNISH, intern nach ABV sortieren. Die Mengen der Zutaten sollen nicht in Klammern stehen, sondern in der aktuell ausgewählten App-Einheit (ml/oz) zwischen Icon und dem Namen der Zutat stehen. Es soll in den Optionen einen Switch geben, mit dem man die Legende (sh. HTML-Beispiel) für die Icons (de-)aktivieren kann.
+- Optionen Barkarte: Wenn sowohl Slot 2 als auch Slot 3 deaktiviert sind (also beide Switches in der Mitte sind), soll sowohl die Separator-Linie, als auch der untere Teil der Kacheln entfernt werden (es steht dann nur noch der Titel des Drinks und opt. Slot 1 da). Wichtig hier: Dann soll der obere Part auch vertikal in der Mitte stehen.
 Gib mir keines Wegs eine komplett überarbeitete Version der gesamten Datei, sondern pro Stichpunkt jeweils den vollständigen zu ändernden Code und den Code, mit dem er ersetzt werden soll.
 
 

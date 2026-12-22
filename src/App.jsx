@@ -89,6 +89,11 @@ const translations = {
         sortAlphabetical: "Alphabetisch",
         sortAbv: "ABV",
         scale: "Skalierung",
+        showLegend: "Legende anzeigen",
+        legendShake: "shake",
+        legendStir: "stir",
+        legendPour: "einfüllen / auffüllen",
+        legendGarnish: "Garnish",
         livePreview: "Live-Vorschau",
         empty: "Noch keine Einträge vorhanden.",
         confirmDelete: "Wirklich löschen?",
@@ -2184,6 +2189,7 @@ const PdfExportView = ({ barId }) => {
     const [prepFontSecondary, setPrepFontSecondary] = useState('Segoe UI');
     const [prepSort, setPrepSort] = useState('alpha'); // 'alpha' | 'abv'
     const [prepScale, setPrepScale] = useState(100); // 0 - 100
+    const [showPrepLegend, setShowPrepLegend] = useState(true);
 
     const previewRef = React.useRef(null);
 
@@ -2302,10 +2308,31 @@ const PdfExportView = ({ barId }) => {
         return glass ? <span>{glass.name} ({formatCapacity(glass.capacity, defaultUnit)})</span> : null;
     };
 
+    const STEP_ORDER = { SHAKE: 0, STIR: 1, POUR: 2, GARNISH: 3 };
+    const STEP_ICON = {
+        SHAKE: '🟢',
+        STIR: '🔴',
+        POUR: '⚫',
+        GARNISH: '🧊'
+    };
+
+    const getSortedPrepSteps = (drink) => {
+        const steps = [...(drink.preparationSteps || [])];
+        return steps.sort((a, b) => {
+            const rankA = STEP_ORDER[a.type] ?? 99;
+            const rankB = STEP_ORDER[b.type] ?? 99;
+            if (rankA !== rankB) return rankA - rankB;
+
+            const ingA = ingredients.find(i => i.id === a.config?.ingredientId);
+            const ingB = ingredients.find(i => i.id === b.config?.ingredientId);
+            return (parseFloat(ingB?.abv) || 0) - (parseFloat(ingA?.abv) || 0);
+        });
+    };
+
     const activeScale = activeCardTab === 'bar' ? barScale : prepScale;
 
     return (
-        <div className="max-w-5xl mx-auto space-y-6 pb-16">
+        <div className="max-w-7xl mx-auto space-y-6 pb-16">
             <link
                 rel="stylesheet"
                 href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Creepster&family=Eater&family=Great+Vibes&family=Limelight&family=Metal+Mania&family=Nosifer&family=Pacifico&display=swap"
@@ -2441,18 +2468,28 @@ const PdfExportView = ({ barId }) => {
                             </div>
                         </div>
 
-                        <div>
-                            <label style={{ color: colors.textSecondary }} className="block text-xs font-bold mb-1">{t('sortOrder')}</label>
-                            <select value={barSort} onChange={e => setBarSort(e.target.value)} className="w-full p-2 rounded border">
-                                <option value="alpha">{t('sortAlphabetical')}</option>
-                                <option value="abv">{t('sortAbv')}</option>
-                            </select>
-                        </div>
-
-                        <div className="flex items-center gap-4">
-                            <span style={{ color: colors.textSecondary }} className="text-xs font-bold w-24">{t('scale')}</span>
-                            <input type="range" min="0" max="100" step="1" value={barScale} onChange={e => setBarScale(Number(e.target.value))} className="flex-1" />
-                            <span className="text-sm font-bold w-12 text-right">{barScale}%</span>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                            <div>
+                                <label style={{ color: colors.textSecondary }} className="block text-xs font-bold mb-1">{t('sortOrder')}</label>
+                                <select value={barSort} onChange={e => setBarSort(e.target.value)} className="w-full p-2 rounded border">
+                                    <option value="alpha">{t('sortAlphabetical')}</option>
+                                    <option value="abv">{t('sortAbv')}</option>
+                                </select>
+                            </div>
+                            <div className="flex items-center gap-4 pb-1">
+                                <span style={{ color: colors.textSecondary }} className="text-xs font-bold shrink-0">{t('scale')}</span>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="100"
+                                    step="1"
+                                    value={barScale}
+                                    onChange={e => setBarScale(Number(e.target.value))}
+                                    style={{ accentColor: colors.accent }}
+                                    className="flex-1 cursor-pointer"
+                                />
+                                <span style={{ color: colors.accent }} className="w-14 text-right text-sm font-bold shrink-0">{barScale}%</span>
+                            </div>
                         </div>
                     </>
                 ) : (
@@ -2472,18 +2509,48 @@ const PdfExportView = ({ barId }) => {
                             </div>
                         </div>
 
-                        <div>
-                            <label style={{ color: colors.textSecondary }} className="block text-xs font-bold mb-1">{t('sortOrder')}</label>
-                            <select value={prepSort} onChange={e => setPrepSort(e.target.value)} className="w-full p-2 rounded border">
-                                <option value="alpha">{t('sortAlphabetical')}</option>
-                                <option value="abv">{t('sortAbv')}</option>
-                            </select>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                            <div>
+                                <label style={{ color: colors.textSecondary }} className="block text-xs font-bold mb-1">{t('sortOrder')}</label>
+                                <select value={prepSort} onChange={e => setPrepSort(e.target.value)} className="w-full p-2 rounded border">
+                                    <option value="alpha">{t('sortAlphabetical')}</option>
+                                    <option value="abv">{t('sortAbv')}</option>
+                                </select>
+                            </div>
+                            <div className="flex items-center gap-4 pb-1">
+                                <span style={{ color: colors.textSecondary }} className="text-xs font-bold shrink-0">{t('scale')}</span>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="100"
+                                    step="1"
+                                    value={prepScale}
+                                    onChange={e => setPrepScale(Number(e.target.value))}
+                                    style={{ accentColor: colors.accent }}
+                                    className="flex-1 cursor-pointer"
+                                />
+                                <span style={{ color: colors.accent }} className="w-14 text-right text-sm font-bold shrink-0">{prepScale}%</span>
+                            </div>
                         </div>
 
-                        <div className="flex items-center gap-4">
-                            <span style={{ color: colors.textSecondary }} className="text-xs font-bold w-24">{t('scale')}</span>
-                            <input type="range" min="0" max="100" step="1" value={prepScale} onChange={e => setPrepScale(Number(e.target.value))} className="flex-1" />
-                            <span className="text-sm font-bold w-12 text-right">{prepScale}%</span>
+                        <div className="flex items-center gap-3 pt-1">
+                            <span style={{ color: showPrepLegend ? colors.accent : colors.textSecondary }} className="text-xs font-bold select-none">
+                                {t('showLegend')}
+                            </span>
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={showPrepLegend}
+                                onClick={() => setShowPrepLegend(prev => !prev)}
+                                style={{ backgroundColor: showPrepLegend ? colors.accent : colors.bgHover }}
+                                className="relative shrink-0 h-6 w-11 p-0 rounded-full transition-colors focus:outline-none"
+                            >
+                                <span
+                                    className={`absolute top-1 left-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                                        showPrepLegend ? 'translate-x-5' : 'translate-x-0'
+                                    }`}
+                                />
+                            </button>
                         </div>
                     </>
                 )}
@@ -2510,55 +2577,85 @@ const PdfExportView = ({ barId }) => {
                     >
                         {activeCardTab === 'bar' ? (
                             <div>
-                                <h2 style={{ fontFamily: barFontPrimary, color: barPrimaryColor, textAlign: 'center', fontSize: '2.5rem', marginBottom: 28 }}>
+                                <h2 style={{ fontFamily: barFontPrimary, color: barPrimaryColor, textAlign: 'center', fontSize: '3.75rem', marginBottom: 32 }}>
                                     {bar.name}
                                 </h2>
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 18 }}>
-                                    {sortedBarDrinks.map(drink => (
-                                        <div
-                                            key={drink.id}
-                                            style={{
-                                                background: `radial-gradient(circle, ${barCardBgColor}44 0%, ${barCardBgColor}22 85%)`,
-                                                border: `1px solid ${barSecondaryColor}`,
-                                                borderRadius: 10,
-                                                padding: 18
-                                            }}
-                                        >
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${barSecondaryColor}`, paddingBottom: 8, marginBottom: 10, gap: 12 }}>
-                                                <h3 style={{ fontFamily: barFontPrimary, color: barPrimaryColor, margin: 0, fontSize: '1.5rem' }}>{drink.name}</h3>
-                                                <div style={{ fontFamily: barFontSecondary, color: barSecondaryColor, fontSize: '0.9rem', fontWeight: 'bold' }}>
-                                                    {renderBarSlot1(drink)}
+                                    {sortedBarDrinks.map(drink => {
+                                        const isBottomEmpty = slot2Mode === 'none' && slot3Mode === 'none';
+                                        return (
+                                            <div
+                                                key={drink.id}
+                                                style={{
+                                                    background: `radial-gradient(circle, ${barCardBgColor}44 0%, ${barCardBgColor}22 85%)`,
+                                                    border: `1px solid ${barSecondaryColor}`,
+                                                    borderRadius: 10,
+                                                    padding: 18,
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    justifyContent: isBottomEmpty ? 'center' : 'space-between',
+                                                    minHeight: isBottomEmpty ? 96 : undefined
+                                                }}
+                                            >
+                                                <div
+                                                    style={{
+                                                        display: 'flex',
+                                                        justifyContent: 'space-between',
+                                                        alignItems: 'center',
+                                                        borderBottom: isBottomEmpty ? 'none' : `1px solid ${barSecondaryColor}`,
+                                                        paddingBottom: isBottomEmpty ? 0 : 8,
+                                                        marginBottom: isBottomEmpty ? 0 : 10,
+                                                        gap: 12
+                                                    }}
+                                                >
+                                                    <h3 style={{ fontFamily: barFontPrimary, color: barPrimaryColor, margin: 0, fontSize: '1.65rem' }}>{drink.name}</h3>
+                                                    <div style={{ fontFamily: barFontSecondary, color: barSecondaryColor, fontSize: '0.9rem', fontWeight: 'bold' }}>
+                                                        {renderBarSlot1(drink)}
+                                                    </div>
                                                 </div>
+                                                {!isBottomEmpty && (
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, fontSize: '0.95rem' }}>
+                                                        <div style={{ flex: 1 }}>{renderBarSlot2(drink)}</div>
+                                                        <div style={{ fontFamily: barFontSecondary, color: barSecondaryColor, fontSize: '0.85rem', textAlign: 'right' }}>
+                                                            {renderBarSlot3(drink)}
+                                                        </div>
+                                                    </div>
+                                                )}
                                             </div>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, fontSize: '0.95rem' }}>
-                                                <div style={{ flex: 1 }}>{renderBarSlot2(drink)}</div>
-                                                <div style={{ fontFamily: barFontSecondary, color: barSecondaryColor, fontSize: '0.85rem', textAlign: 'right' }}>
-                                                    {renderBarSlot3(drink)}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    ))}
+                                        );
+                                    })}
                                 </div>
                             </div>
                         ) : (
                             <div>
-                                <h2 style={{ fontFamily: prepFontPrimary, textAlign: 'center', fontSize: '2rem', marginBottom: 24, color: '#1e1e1e' }}>
+                                <h2 style={{ fontFamily: prepFontPrimary, textAlign: 'center', fontSize: '3.25rem', marginBottom: 20, color: '#1e1e1e' }}>
                                     {bar.name} – {t('prepCardTab')}
                                 </h2>
+                                {showPrepLegend && (
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 18, padding: '10px 16px', marginBottom: 24, border: '1px solid #664d00', borderRadius: 8, backgroundColor: '#f5f5f5', color: '#1e1e1e', fontFamily: prepFontSecondary, fontSize: '0.95rem' }}>
+                                        <span>🟢 = {t('legendShake')}</span>
+                                        <span>🔴 = {t('legendStir')}</span>
+                                        <span>⚫ = {t('legendPour')}</span>
+                                        <span>🧊 = {t('legendGarnish')}</span>
+                                    </div>
+                                )}
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 18 }}>
                                     {sortedPrepDrinks.map(drink => (
                                         <div key={drink.id} style={{ border: '1px solid #333333', borderRadius: 10, padding: 18, backgroundColor: '#f5f5f5' }}>
-                                            <h3 style={{ fontFamily: prepFontPrimary, margin: '0 0 10px 0', borderBottom: '1px solid #333333', paddingBottom: 6, color: '#1e1e1e' }}>
+                                            <h3 style={{ fontFamily: prepFontPrimary, margin: '0 0 12px 0', borderBottom: '1px solid #333333', paddingBottom: 8, color: '#1e1e1e', fontSize: '1.5rem' }}>
                                                 {drink.name}
                                             </h3>
                                             <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontFamily: prepFontSecondary, color: '#1e1e1e', fontSize: '0.95rem' }}>
-                                                {(drink.preparationSteps || []).map((step, i) => {
+                                                {getSortedPrepSteps(drink).map((step, i) => {
                                                     const ingReq = (drink.ingredients || []).find(r => r.ingredientId === step.config?.ingredientId);
                                                     const ing = ingredients.find(item => item.id === step.config?.ingredientId);
                                                     const unit = ing?.unitType === 'fest' ? 'Stück' : (ingReq?.unit || defaultUnit);
+                                                    const icon = STEP_ICON[step.type] || '•';
                                                     return (
-                                                        <li key={step.id || i} style={{ marginBottom: 4 }}>
-                                                            {i + 1}. <strong>{step.type}</strong> {ing ? `${ing.name}${ingReq ? ` (${ingReq.amount} ${unit})` : ''}` : ''}
+                                                        <li key={step.id || i} style={{ marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}>
+                                                            <span>{icon}</span>
+                                                            {ingReq && <span style={{ fontWeight: 600 }}>{ingReq.amount} {unit}</span>}
+                                                            <span>{ing ? ing.name : ''}</span>
                                                         </li>
                                                     );
                                                 })}
