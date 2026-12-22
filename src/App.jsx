@@ -349,15 +349,44 @@ export default function App() {
             if (stateData && stateData !== "{}") {
                 try {
                     const parsed = JSON.parse(stateData);
+                    const loadedIngredients = Array.isArray(parsed.ingredients) ? parsed.ingredients : [];
+                    const loadedEquipment = Array.isArray(parsed.equipment) ? parsed.equipment : [];
+                    const loadedGlasses = Array.isArray(parsed.glasses) ? parsed.glasses : [];
+                    const loadedDrinks = Array.isArray(parsed.drinks) ? parsed.drinks : [];
+                    const loadedBars = Array.isArray(parsed.bars) ? parsed.bars : [];
+
+                    // .bmad: Zutaten-Referenzen (ingredientIds / ingredients) in UI-Struktur normalisieren
+                    const hydratedDrinks = loadedDrinks.map(d => {
+                        const refs = Array.isArray(d.ingredientRefs)
+                            ? d.ingredientRefs
+                            : (d.ingredients || []).map(r => ({
+                                ingredientId: typeof r === 'string' ? r : r.ingredientId,
+                                amount: typeof r === 'string' ? 0 : r.amount,
+                                unit: typeof r === 'string' ? (parsed.defaultUnit || 'ml') : r.unit,
+                                amountMl: r.amountMl,
+                                amountOz: r.amountOz
+                            }));
+                        return { ...d, ingredients: refs };
+                    });
+
+                    // .bmab: Referenzen auf Drinks, Zutaten, Gläser und Equipment beibehalten/synchronisieren
+                    const hydratedBars = loadedBars.map(b => ({
+                        ...b,
+                        ingredientIds: b.ingredientIds || b.ingredientRefs || [],
+                        equipmentIds: b.equipmentIds || b.equipmentRefs || [],
+                        glassIds: b.glassIds || b.glassRefs || [],
+                        drinkIds: b.drinkIds || b.drinkRefs || []
+                    }));
+
                     if (parsed.lang) setLang(parsed.lang);
                     if (parsed.theme) loadedThemeName = parsed.theme;
                     if (parsed.defaultUnit) setDefaultUnit(parsed.defaultUnit);
-                    if (parsed.equipment) setEquipment(parsed.equipment);
-                    if (parsed.glasses) setGlasses(parsed.glasses);
+                    setEquipment(loadedEquipment);
+                    setGlasses(loadedGlasses);
                     if (parsed.categories) setCategories(parsed.categories);
-                    if (parsed.ingredients) setIngredients(parsed.ingredients);
-                    if (parsed.drinks) setDrinks(parsed.drinks);
-                    if (parsed.bars) setBars(parsed.bars);
+                    setIngredients(loadedIngredients);
+                    setDrinks(hydratedDrinks);
+                    setBars(hydratedBars);
                     if (parsed.labelColors) setLabelColors(parsed.labelColors);
                     if (parsed.calculatorState) setCalculatorState(parsed.calculatorState);
                 } catch (e) {
