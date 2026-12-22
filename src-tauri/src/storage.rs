@@ -116,24 +116,14 @@ pub fn save_themes(app: AppHandle, themes_json: String) -> Result<(), String> {
         .map_err(|e| format!("Fehler beim Schreiben von themes.json: {}", e))
 }
 
-/// Tauri Command zum Speichern des gesamten App-States als JSON
+/// Tauri Command zum Speichern des gesamten App-States über den Parser (.bmas + Sektionsdateien)
 #[tauri::command]
 pub fn save_state(app: AppHandle, state_json: String) -> Result<(), String> {
-    let file_path = get_storage_file(&app)?;
-    fs::write(file_path, state_json)
-        .map_err(|e| format!("Fehler beim Schreiben der Daten: {}", e))
+    crate::parser::save_state_split(app, state_json)
 }
 
-/// Tauri Command zum Laden des JSON-States
+/// Tauri Command zum Laden des App-States aus App.bmas sowie drinks/*.bmad, ingredients/*.bmai, equipment/*.bmae, glasses/*.bmag, bars/*.bmab
 #[tauri::command]
 pub fn load_state(app: AppHandle) -> Result<String, String> {
-    let file_path = get_storage_file(&app)?;
-
-    if file_path.exists() {
-        fs::read_to_string(file_path)
-            .map_err(|e| format!("Fehler beim Lesen der Daten: {}", e))
-    } else {
-        // Falls noch keine Datei existiert, leeres JSON-Objekt zurückgeben
-        Ok("{}".to_string())
-    }
+    crate::parser::load_state_split(app)
 }
