@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
+use crate::parser;
 
 /// Hilfsfunktion, um das App-Data-Verzeichnis (inkl. Unterordner) bereitzustellen
 pub(crate) fn get_app_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
